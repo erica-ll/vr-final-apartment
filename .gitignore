@@ -11,6 +11,10 @@
 /VRFinalProject/[Mm]emoryCaptures/
 /VRFinalProject/[Rr]ecordings/
 
+# Third-party packs (each teammate imports these themselves from the Asset Store)
+/VRFinalProject/[Aa]ssets/ImportedAssets/
+/VRFinalProject/[Aa]ssets/ImportedAssets.meta
+
 # Asset Store tools plugin
 /VRFinalProject/[Aa]ssets/AssetStoreTools*
 
