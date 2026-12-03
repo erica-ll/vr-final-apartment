@@ -14,6 +14,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FurnitureItem
   id: coffee_table_01
   displayName: Simple Coffee Table
-  category: Tables
+  category: coffee_table
   prefab: {fileID: 2044451882056976708, guid: 6f552859b227f4155834eeaa56f25a02, type: 3}
   icon: {fileID: 21300000, guid: bf48906d830a7456c8318f7de58eadbe, type: 3}
