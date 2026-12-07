@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: sofa_1
   m_EditorClassIdentifier: Assembly-CSharp::FurnitureItem
   id: sofa_1
-  displayName: 
+  displayName: White Sofa
   category: sofa
-  prefab: {fileID: 3189598773880711506, guid: 73b8db2019487674a8d9d014cbaaae90, type: 3}
+  prefab: {fileID: 6180778317004944714, guid: 9af5147a49eb467aa366540d26c75b0d, type: 3}
   icon: {fileID: 21300000, guid: 90bbd1628932642f289891b45ec95399, type: 3}

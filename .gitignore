@@ -47,6 +47,10 @@
 *.mdb.meta
 
 # ---- Builds ----
+# Android/IL2CPP build leftovers Unity writes next to the build output
+*_BackUpThisFolder_ButDontShipItWithYourGame/
+*_BurstDebugInformation_DoNotShip/
+/VRFinalProject/.utmp/
 *.apk
 *.aab
 *.unitypackage
