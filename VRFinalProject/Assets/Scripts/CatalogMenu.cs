@@ -6,9 +6,10 @@ using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 /// Main menu: a horizontal panel shown below the user's view.
-///   Home        : [+ Add Furniture] [Paint] [Undo] [Redo]
+///   Home        : [+ Add Furniture] [Paint]
 ///   Categories  : one tile per category            (Back -> Home)
 ///   Items       : one tile per item; click spawns it (Back -> Categories)
+/// Next to it, a quick bar that never changes with the level: [Undo] [Redo] [Show/Hide Miniature].
 /// Close with the X button; reopen with the left controller's menu button (or M in the Editor).
 public class CatalogMenu : MonoBehaviour
 {
@@ -20,6 +21,8 @@ public class CatalogMenu : MonoBehaviour
     [Header("Editing")]
     [Tooltip("Scene's Furniture Editor. Found automatically if left empty.")]
     public FurnitureEditor editor;
+    [Tooltip("Scene's MiniApartment. Found automatically if left empty.")]
+    public MiniApartment miniApartment;
 
     [Header("UI references")]
     public GameObject panel;
@@ -29,6 +32,11 @@ public class CatalogMenu : MonoBehaviour
     public Button backButton;
     public Button closeButton;
     public ScrollRect scrollRect;
+
+    [Header("Quick bar (always visible, not part of the levels)")]
+    public Button undoButton;
+    public Button redoButton;
+    public Button miniatureButton;
 
     [Header("Menu placement (meters)")]
     public float menuDistance = 0.6f;    // in front of the head
@@ -42,13 +50,15 @@ public class CatalogMenu : MonoBehaviour
     InputAction m_ToggleAction;
     readonly List<GameObject> m_Tiles = new List<GameObject>();
     Level m_Level;
-    Button m_UndoTile, m_RedoTile;
 
     void Awake()
     {
         if (tileTemplate) tileTemplate.gameObject.SetActive(false);
         if (backButton) backButton.onClick.AddListener(GoBack);
         if (closeButton) closeButton.onClick.AddListener(Close);
+        if (undoButton) undoButton.onClick.AddListener(() => editor?.Undo());
+        if (redoButton) redoButton.onClick.AddListener(() => editor?.Redo());
+        if (miniatureButton) miniatureButton.onClick.AddListener(ToggleMiniature);
     }
 
     void OnEnable()
@@ -69,6 +79,7 @@ public class CatalogMenu : MonoBehaviour
             m_ToggleAction = null;
         }
         if (editor) editor.History.Changed -= RefreshUndoRedo;
+        if (miniApartment) miniApartment.VisibilityChanged -= OnMiniVisibilityChanged;
     }
 
     IEnumerator Start()
@@ -76,6 +87,11 @@ public class CatalogMenu : MonoBehaviour
         if (editor == null) editor = FurnitureEditor.Instance;
         if (editor) editor.History.Changed += RefreshUndoRedo;
         else Debug.LogWarning("CatalogMenu: no FurnitureEditor in the scene; spawning and undo are disabled.");
+        if (miniApartment == null) miniApartment = MiniApartment.Instance;
+        if (miniApartment) miniApartment.VisibilityChanged += OnMiniVisibilityChanged;
+        if (miniatureButton) miniatureButton.gameObject.SetActive(miniApartment != null);
+        RefreshUndoRedo();
+        OnMiniVisibilityChanged(miniApartment && miniApartment.IsShown);
 
         panel.SetActive(false);
         ShowHome();
@@ -111,9 +127,6 @@ public class CatalogMenu : MonoBehaviour
         AddTile("+ Add Furniture", null, ShowCategories);
         var paint = AddTile("Paint\n<size=70%>(coming soon)</size>", null, () => { });
         paint.interactable = false;
-        m_UndoTile = AddTile("Undo", null, () => editor?.Undo());
-        m_RedoTile = AddTile("Redo", null, () => editor?.Redo());
-        RefreshUndoRedo();
         ResetScroll();
     }
 
@@ -157,11 +170,25 @@ public class CatalogMenu : MonoBehaviour
         else ShowHome();
     }
 
+    void ToggleMiniature()
+    {
+        if (miniApartment == null) return;
+        miniApartment.Toggle();
+        if (miniApartment.IsShown) Close(); // the menu would sit right in front of the model
+    }
+
+    void OnMiniVisibilityChanged(bool shown)
+    {
+        var label = miniatureButton ? miniatureButton.GetComponentInChildren<TMP_Text>(true) : null;
+        if (label) label.text = MiniLabel();
+    }
+
+    string MiniLabel() => miniApartment && miniApartment.IsShown ? "Hide\nMiniature" : "Show\nMiniature";
+
     void RefreshUndoRedo()
     {
-        if (m_Level != Level.Home || editor == null) return;
-        if (m_UndoTile) m_UndoTile.interactable = editor.History.CanUndo;
-        if (m_RedoTile) m_RedoTile.interactable = editor.History.CanRedo;
+        if (undoButton) undoButton.interactable = editor && editor.History.CanUndo;
+        if (redoButton) redoButton.interactable = editor && editor.History.CanRedo;
     }
 
     // ---------- Helpers ----------
@@ -222,7 +249,6 @@ public class CatalogMenu : MonoBehaviour
     {
         foreach (var t in m_Tiles) if (t) Destroy(t);
         m_Tiles.Clear();
-        m_UndoTile = m_RedoTile = null;
     }
 
     void ResetScroll()
