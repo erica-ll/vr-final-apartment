@@ -1,0 +1,235 @@
+using System.Collections;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+/// Main menu: a horizontal panel shown below the user's view.
+///   Home        : [+ Add Furniture] [Paint] [Undo] [Redo]
+///   Categories  : one tile per category            (Back -> Home)
+///   Items       : one tile per item; click spawns it (Back -> Categories)
+/// Close with the X button; reopen with the left controller's menu button (or M in the Editor).
+public class CatalogMenu : MonoBehaviour
+{
+    enum Level { Home, Categories, Items }
+
+    [Header("Catalog")]
+    public List<FurnitureItem> items = new List<FurnitureItem>();
+
+    [Header("Editing")]
+    [Tooltip("Scene's Furniture Editor. Found automatically if left empty.")]
+    public FurnitureEditor editor;
+
+    [Header("UI references")]
+    public GameObject panel;
+    public RectTransform content;
+    public Button tileTemplate;          // inactive template: Image + Button, children "Icon" (Image) and "Label" (TMP)
+    public TMP_Text titleText;
+    public Button backButton;
+    public Button closeButton;
+    public ScrollRect scrollRect;
+
+    [Header("Menu placement (meters)")]
+    public float menuDistance = 0.6f;    // in front of the head
+    public float menuDrop = 0.4f;        // below eye level
+
+    [Header("Open / close")]
+    public bool openOnStart = true;
+    public string toggleBinding = "<XRController>{LeftHand}/menuButton";
+    public string editorToggleBinding = "<Keyboard>/m";
+
+    InputAction m_ToggleAction;
+    readonly List<GameObject> m_Tiles = new List<GameObject>();
+    Level m_Level;
+    Button m_UndoTile, m_RedoTile;
+
+    void Awake()
+    {
+        if (tileTemplate) tileTemplate.gameObject.SetActive(false);
+        if (backButton) backButton.onClick.AddListener(GoBack);
+        if (closeButton) closeButton.onClick.AddListener(Close);
+    }
+
+    void OnEnable()
+    {
+        m_ToggleAction = new InputAction("ToggleCatalog", InputActionType.Button);
+        if (!string.IsNullOrEmpty(toggleBinding)) m_ToggleAction.AddBinding(toggleBinding);
+        if (!string.IsNullOrEmpty(editorToggleBinding)) m_ToggleAction.AddBinding(editorToggleBinding);
+        m_ToggleAction.performed += OnTogglePerformed;
+        m_ToggleAction.Enable();
+    }
+
+    void OnDisable()
+    {
+        if (m_ToggleAction != null)
+        {
+            m_ToggleAction.performed -= OnTogglePerformed;
+            m_ToggleAction.Dispose();
+            m_ToggleAction = null;
+        }
+        if (editor) editor.History.Changed -= RefreshUndoRedo;
+    }
+
+    IEnumerator Start()
+    {
+        if (editor == null) editor = FurnitureEditor.Instance;
+        if (editor) editor.History.Changed += RefreshUndoRedo;
+        else Debug.LogWarning("CatalogMenu: no FurnitureEditor in the scene; spawning and undo are disabled.");
+
+        panel.SetActive(false);
+        ShowHome();
+        if (!openOnStart) yield break;
+        yield return null; // let XR tracking set the head pose first
+        Open();
+    }
+
+    void OnTogglePerformed(InputAction.CallbackContext _) => Toggle();
+
+    public void Toggle()
+    {
+        if (panel.activeSelf) Close();
+        else Open();
+    }
+
+    public void Open()
+    {
+        PlaceInFrontOfUser();
+        panel.SetActive(true);
+    }
+
+    public void Close() => panel.SetActive(false);
+
+    // ---------- Levels ----------
+
+    public void ShowHome()
+    {
+        m_Level = Level.Home;
+        SetHeader("Menu", showBack: false);
+        ClearTiles();
+
+        AddTile("+ Add Furniture", null, ShowCategories);
+        var paint = AddTile("Paint\n<size=70%>(coming soon)</size>", null, () => { });
+        paint.interactable = false;
+        m_UndoTile = AddTile("Undo", null, () => editor?.Undo());
+        m_RedoTile = AddTile("Redo", null, () => editor?.Redo());
+        RefreshUndoRedo();
+        ResetScroll();
+    }
+
+    public void ShowCategories()
+    {
+        m_Level = Level.Categories;
+        SetHeader("Add Furniture", showBack: true);
+        ClearTiles();
+
+        var seen = new List<string>();
+        foreach (var item in items)
+        {
+            if (item == null || seen.Contains(item.category)) continue;
+            seen.Add(item.category);
+            string category = item.category;
+            int count = items.FindAll(i => i != null && i.category == category).Count;
+            AddTile($"{Pretty(category)} ({count})", item.icon, () => ShowCategory(category));
+        }
+        ResetScroll();
+    }
+
+    public void ShowCategory(string category)
+    {
+        m_Level = Level.Items;
+        SetHeader(Pretty(category), showBack: true);
+        ClearTiles();
+
+        foreach (var item in items)
+        {
+            if (item == null || item.category != category) continue;
+            var it = item;
+            string label = string.IsNullOrEmpty(it.displayName) ? it.id : it.displayName;
+            AddTile(label, it.icon, () => editor?.Spawn(it));
+        }
+        ResetScroll();
+    }
+
+    void GoBack()
+    {
+        if (m_Level == Level.Items) ShowCategories();
+        else ShowHome();
+    }
+
+    void RefreshUndoRedo()
+    {
+        if (m_Level != Level.Home || editor == null) return;
+        if (m_UndoTile) m_UndoTile.interactable = editor.History.CanUndo;
+        if (m_RedoTile) m_RedoTile.interactable = editor.History.CanRedo;
+    }
+
+    // ---------- Helpers ----------
+
+    void SetHeader(string title, bool showBack)
+    {
+        if (titleText) titleText.text = title;
+        if (backButton) backButton.gameObject.SetActive(showBack);
+    }
+
+    void PlaceInFrontOfUser()
+    {
+        var cam = Camera.main;
+        if (cam == null) return;
+        Vector3 head = cam.transform.position;
+        Vector3 fwd = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up);
+        fwd = fwd.sqrMagnitude < 1e-4f ? Vector3.forward : fwd.normalized;
+        Vector3 pos = head + fwd * menuDistance + Vector3.down * menuDrop;
+        transform.SetPositionAndRotation(pos, Quaternion.LookRotation(pos - head, Vector3.up)); // tilted toward the eyes
+    }
+
+    Button AddTile(string label, Sprite icon, UnityEngine.Events.UnityAction onClick)
+    {
+        var tile = Instantiate(tileTemplate, content);
+        tile.gameObject.SetActive(true);
+        tile.name = "Tile_" + label.Split('\n')[0];
+
+        var iconImage = tile.transform.Find("Icon")?.GetComponent<Image>();
+        if (iconImage)
+        {
+            iconImage.sprite = icon;
+            iconImage.enabled = icon != null;
+        }
+
+        var text = tile.GetComponentInChildren<TMP_Text>(true);
+        if (text)
+        {
+            text.text = label;
+            if (icon == null)
+            {
+                // Text-only tile: let the label fill the whole tile
+                var rt = text.rectTransform;
+                rt.anchorMin = Vector2.zero;
+                rt.anchorMax = Vector2.one;
+                rt.offsetMin = new Vector2(10f, 10f);
+                rt.offsetMax = new Vector2(-10f, -10f);
+                text.fontSize = 28f;
+                text.textWrappingMode = TextWrappingModes.Normal;
+            }
+        }
+
+        tile.onClick.AddListener(onClick);
+        m_Tiles.Add(tile.gameObject);
+        return tile;
+    }
+
+    void ClearTiles()
+    {
+        foreach (var t in m_Tiles) if (t) Destroy(t);
+        m_Tiles.Clear();
+        m_UndoTile = m_RedoTile = null;
+    }
+
+    void ResetScroll()
+    {
+        if (scrollRect) scrollRect.horizontalNormalizedPosition = 0f;
+    }
+
+    static string Pretty(string s) =>
+        string.IsNullOrEmpty(s) ? "Other" : char.ToUpper(s[0]) + s.Substring(1);
+}
