@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e14a9bcca2100404faf52903da1c19d1, type: 3}
+  m_Name: tv_stand_besta
+  m_EditorClassIdentifier: Assembly-CSharp::FurnitureItem
+  id: tv_stand_besta
+  displayName: Besta TV Stand
+  category: tv_stand
+  prefab: {fileID: 9167625745117384743, guid: 35b67ea2242847c688131a2f16990bb2, type: 3}
+  icon: {fileID: 21300000, guid: d9057a9b89fb64966899f5910fbe2fde, type: 3}

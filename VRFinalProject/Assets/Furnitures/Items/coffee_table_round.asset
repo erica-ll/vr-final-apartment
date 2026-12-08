@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e14a9bcca2100404faf52903da1c19d1, type: 3}
+  m_Name: coffee_table_round
+  m_EditorClassIdentifier: Assembly-CSharp::FurnitureItem
+  id: coffee_table_round
+  displayName: Round Marble Coffee Table
+  category: coffee_table
+  prefab: {fileID: 5700731096289535103, guid: 7e74b5a6dcbf40589d93ff132a566026, type: 3}
+  icon: {fileID: 21300000, guid: 43b8fed263b884ec780a00f7be96c8b2, type: 3}
