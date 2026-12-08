@@ -6,15 +6,40 @@ using UnityEngine;
 public static class ThumbnailCreater
 {
     const int Size = 512;
-    const string OutDir = "Assets/Thumbnails";
+    const string OutDir = "Assets/Furnitures/Icons";
     static readonly Vector3 StagePos = new Vector3(0f, -1000f, 0f); // far away from your scene
 
     [MenuItem("Tools/Bake Thumbnails")]
     static void Bake()
     {
-        Directory.CreateDirectory(OutDir);
-
         foreach (var obj in Selection.GetFiltered<GameObject>(SelectionMode.Assets))
+            BakeOne(obj);
+        Debug.Log("Thumbnails baked to " + OutDir);
+    }
+
+    /// Bakes a thumbnail for every FurnitureItem that has a prefab but no icon, and assigns it as the icon.
+    [MenuItem("Tools/Bake Missing Furniture Icons")]
+    static void BakeMissingIcons()
+    {
+        int count = 0;
+        foreach (var guid in AssetDatabase.FindAssets("t:FurnitureItem"))
+        {
+            var item = AssetDatabase.LoadAssetAtPath<FurnitureItem>(AssetDatabase.GUIDToAssetPath(guid));
+            if (item == null || item.prefab == null || item.icon != null) continue;
+            string path = BakeOne(item.prefab);
+            if (path == null) continue;
+            item.icon = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+            EditorUtility.SetDirty(item);
+            count++;
+        }
+        AssetDatabase.SaveAssets();
+        Debug.Log($"Baked and assigned {count} furniture icon(s) in {OutDir}");
+    }
+
+    /// Renders one prefab to OutDir/<name>.png (imported as a Sprite). Returns the asset path, or null.
+    static string BakeOne(GameObject obj)
+    {
+        Directory.CreateDirectory(OutDir);
         {
             GameObject go = null, camGO = null, lightGO = null;
             RenderTexture rt = null;
@@ -28,7 +53,7 @@ public static class ThumbnailCreater
 
                 // Frame the whole object
                 var renderers = go.GetComponentsInChildren<Renderer>();
-                if (renderers.Length == 0) continue;
+                if (renderers.Length == 0) return null;
                 var b = renderers[0].bounds;
                 foreach (var r in renderers) b.Encapsulate(r.bounds);
 
@@ -75,8 +100,10 @@ public static class ThumbnailCreater
                 AssetDatabase.ImportAsset(path);
                 var importer = (TextureImporter)AssetImporter.GetAtPath(path);
                 importer.textureType = TextureImporterType.Sprite;
+                importer.spriteImportMode = SpriteImportMode.Single; // "Multiple" would leave no Sprite to use as the icon
                 importer.maxTextureSize = 256;   // plenty for a VR button
                 importer.SaveAndReimport();
+                return path;
             }
             finally
             {
@@ -87,7 +114,6 @@ public static class ThumbnailCreater
                 if (tex) Object.DestroyImmediate(tex);
             }
         }
-        Debug.Log("Thumbnails baked to " + OutDir);
     }
 }
 #endif

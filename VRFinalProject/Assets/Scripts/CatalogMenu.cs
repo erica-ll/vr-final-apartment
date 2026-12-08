@@ -256,6 +256,11 @@ public class CatalogMenu : MonoBehaviour
         if (scrollRect) scrollRect.horizontalNormalizedPosition = 0f;
     }
 
-    static string Pretty(string s) =>
-        string.IsNullOrEmpty(s) ? "Other" : char.ToUpper(s[0]) + s.Substring(1);
+    // Category id -> label: the name from FurnitureCategories ("coffee_table" -> "Coffee Table"), else capitalized
+    static string Pretty(string s)
+    {
+        if (string.IsNullOrEmpty(s)) return "Other";
+        int i = System.Array.IndexOf(FurnitureCategories.Ids, s);
+        return i >= 0 ? FurnitureCategories.Labels[i] : char.ToUpper(s[0]) + s.Substring(1);
+    }
 }
