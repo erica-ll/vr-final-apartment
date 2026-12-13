@@ -18684,6 +18684,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CatalogMenu
   items:
   - {fileID: 11400000, guid: 8ad50dd27fb3d4fe3aa4ee11053be660, type: 2}
+  - {fileID: 11400000, guid: 92305789120b4d41b7500b360a225302, type: 2}
+  - {fileID: 11400000, guid: 51edf9f7c8a02469c8531578536384f1, type: 2}
+  - {fileID: 11400000, guid: 5ae6020b839447db99a36378335e30bd, type: 2}
+  - {fileID: 11400000, guid: 1d86004c747c4198aecfa706d64143e8, type: 2}
+  - {fileID: 11400000, guid: 0ada32e8c0f54bc1b100c11b7643bde3, type: 2}
+  - {fileID: 11400000, guid: 34d1ea82383748afa074fbbac620011e, type: 2}
   editor: {fileID: 1107437149}
   miniApartment: {fileID: 1275956527}
   panel: {fileID: 1729657953}
