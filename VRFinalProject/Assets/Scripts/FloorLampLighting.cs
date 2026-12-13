@@ -36,7 +36,10 @@ public class FloorLampLighting : MonoBehaviour
         bulb.transform.localPosition = bulbPosition;
         bulb.type = LightType.Point;
         bulb.shadows = LightShadows.None; // Keep movable lights affordable on Quest.
+#if UNITY_EDITOR
+        // Editor-only API (not in player builds); lights created at runtime are Realtime anyway.
         bulb.lightmapBakeType = LightmapBakeType.Realtime;
+#endif
     }
 
     public void RefreshLight()
