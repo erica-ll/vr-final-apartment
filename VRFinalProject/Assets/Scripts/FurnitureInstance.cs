@@ -37,6 +37,7 @@ public class FurnitureInstance : MonoBehaviour
         mini.item = full.item;
         mini.gameObject.SetActive(full.gameObject.activeSelf);
         full.PushPoseToTwin();
+        mini.GetComponent<FloorLampLighting>()?.RefreshLight();
     }
 
     XRGrabInteractable m_Grab;
