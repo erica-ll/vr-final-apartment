@@ -13,7 +13,7 @@ using UnityEngine.UI;
 /// Close with the X button; reopen with the left controller's menu button (or M in the Editor).
 public class CatalogMenu : MonoBehaviour
 {
-    enum Level { Home, Categories, Items }
+    enum Level { Home, Categories, Items, Paint, Walls }
 
     [Header("Catalog")]
     public List<FurnitureItem> items = new List<FurnitureItem>();
@@ -50,6 +50,8 @@ public class CatalogMenu : MonoBehaviour
     InputAction m_ToggleAction;
     readonly List<GameObject> m_Tiles = new List<GameObject>();
     Level m_Level;
+    WallPaintController wallPaint;
+    readonly List<TMP_Text> wallLabels = new List<TMP_Text>();
 
     void Awake()
     {
@@ -63,6 +65,7 @@ public class CatalogMenu : MonoBehaviour
 
     void OnEnable()
     {
+        if (wallPaint) { wallPaint.Changed -= RefreshWallOptions; wallPaint.Changed += RefreshWallOptions; }
         m_ToggleAction = new InputAction("ToggleCatalog", InputActionType.Button);
         if (!string.IsNullOrEmpty(toggleBinding)) m_ToggleAction.AddBinding(toggleBinding);
         if (!string.IsNullOrEmpty(editorToggleBinding)) m_ToggleAction.AddBinding(editorToggleBinding);
@@ -72,6 +75,7 @@ public class CatalogMenu : MonoBehaviour
 
     void OnDisable()
     {
+        if (wallPaint) wallPaint.Changed -= RefreshWallOptions;
         if (m_ToggleAction != null)
         {
             m_ToggleAction.performed -= OnTogglePerformed;
@@ -84,6 +88,8 @@ public class CatalogMenu : MonoBehaviour
 
     IEnumerator Start()
     {
+        wallPaint = FindFirstObjectByType<WallPaintController>();
+        if (wallPaint) { wallPaint.Changed -= RefreshWallOptions; wallPaint.Changed += RefreshWallOptions; }
         if (editor == null) editor = FurnitureEditor.Instance;
         if (editor) editor.History.Changed += RefreshUndoRedo;
         else Debug.LogWarning("CatalogMenu: no FurnitureEditor in the scene; spawning and undo are disabled.");
@@ -125,8 +131,8 @@ public class CatalogMenu : MonoBehaviour
         ClearTiles();
 
         AddTile("+ Add Furniture", null, ShowCategories);
-        var paint = AddTile("Paint\n<size=70%>(coming soon)</size>", null, () => { });
-        paint.interactable = false;
+        var paint = AddTile("Paint", null, ShowPaint);
+        paint.interactable = wallPaint && wallPaint.IsReady;
         ResetScroll();
     }
 
@@ -164,9 +170,68 @@ public class CatalogMenu : MonoBehaviour
         ResetScroll();
     }
 
+    public void ShowPaint()
+    {
+        m_Level = Level.Paint;
+        SetHeader("Paint", showBack: true);
+        ClearTiles();
+        AddTile("Walls", null, ShowWalls);
+        ResetScroll();
+    }
+
+    public void ShowWalls()
+    {
+        m_Level = Level.Walls;
+        ClearTiles();
+        for (int i = 0; i < WallPaintController.StyleCount; i++)
+        {
+            int style = i;
+            var tile = AddTile(WallPaintController.StyleName(i), null,
+                () => wallPaint?.Paint(style, editor ? editor.History : null),
+                WallPaintController.StyleColor(i));
+            var label = tile.GetComponentInChildren<TMP_Text>(true);
+            if (label)
+            {
+                label.fontSize = 22;
+                label.enableAutoSizing = false;
+                label.textWrappingMode = TextWrappingModes.Normal;
+                label.overflowMode = TextOverflowModes.Overflow;
+                label.alignment = TextAlignmentOptions.Center;
+                var rect = label.rectTransform;
+                rect.anchorMin = new Vector2(0, 0);
+                rect.anchorMax = new Vector2(1, 0);
+                rect.pivot = new Vector2(.5f, 0);
+                rect.anchoredPosition = new Vector2(0, 6);
+                rect.sizeDelta = new Vector2(-16, 52);
+            }
+            var icon = tile.transform.Find("Icon") as RectTransform;
+            if (icon)
+            {
+                icon.anchorMin = Vector2.zero;
+                icon.anchorMax = Vector2.one;
+                icon.offsetMin = new Vector2(10, 64);
+                icon.offsetMax = new Vector2(-10, -10);
+            }
+            wallLabels.Add(label);
+        }
+        RefreshWallOptions();
+        ResetScroll();
+    }
+
+    void RefreshWallOptions()
+    {
+        if (m_Level != Level.Walls) return;
+        int selected = wallPaint ? wallPaint.CurrentStyle : -1;
+        SetHeader("Walls | " + (selected < 0 ? "Original" : WallPaintController.StyleName(selected)), true);
+        for (int i = 0; i < wallLabels.Count; i++)
+            if (wallLabels[i]) wallLabels[i].text = WallPaintController.StyleName(i)
+                + (i == selected ? "\n<size=70%>Selected</size>" : "");
+    }
+
     void GoBack()
     {
-        if (m_Level == Level.Items) ShowCategories();
+        if (m_Level == Level.Walls) ShowPaint();
+        else if (m_Level == Level.Items) ShowCategories();
         else ShowHome();
     }
 
@@ -210,7 +275,7 @@ public class CatalogMenu : MonoBehaviour
         transform.SetPositionAndRotation(pos, Quaternion.LookRotation(pos - head, Vector3.up)); // tilted toward the eyes
     }
 
-    Button AddTile(string label, Sprite icon, UnityEngine.Events.UnityAction onClick)
+    Button AddTile(string label, Sprite icon, UnityEngine.Events.UnityAction onClick, Color? swatch = null)
     {
         var tile = Instantiate(tileTemplate, content);
         tile.gameObject.SetActive(true);
@@ -220,14 +285,16 @@ public class CatalogMenu : MonoBehaviour
         if (iconImage)
         {
             iconImage.sprite = icon;
-            iconImage.enabled = icon != null;
+            iconImage.enabled = icon != null || swatch.HasValue;
+            iconImage.color = swatch ?? Color.white;
+            if (swatch.HasValue) iconImage.raycastTarget = false;
         }
 
         var text = tile.GetComponentInChildren<TMP_Text>(true);
         if (text)
         {
             text.text = label;
-            if (icon == null)
+            if (icon == null && !swatch.HasValue)
             {
                 // Text-only tile: let the label fill the whole tile
                 var rt = text.rectTransform;
@@ -247,6 +314,7 @@ public class CatalogMenu : MonoBehaviour
 
     void ClearTiles()
     {
+        wallLabels.Clear();
         foreach (var t in m_Tiles) if (t) Destroy(t);
         m_Tiles.Clear();
     }

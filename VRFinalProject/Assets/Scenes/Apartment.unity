@@ -13191,6 +13191,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1518885093}
+  - component: {fileID: 845300002}
   m_Layer: 0
   m_Name: RoomLayout
   m_TagString: Untagged
@@ -25158,3 +25159,29 @@ SceneRoots:
   - {fileID: 1352670805}
   - {fileID: 1851328515}
   - {fileID: 1663820559}
+
+--- !u!114 &845300002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1518885092}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ea61245ec3004c4cbc14fd754f1cf859, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  walls:
+  - {fileID: 931332722}
+  - {fileID: 1027188740}
+  - {fileID: 1264721459}
+  - {fileID: 1466565175}
+  - {fileID: 1515972835}
+  - {fileID: 1551834935}
+  - {fileID: 1594366656}
+  - {fileID: 1762804440}
+  - {fileID: 1866828659}
+  - {fileID: 1954733793}
+  - {fileID: 2080561536}
+  wallMaterial: {fileID: 2100000, guid: d8cf02dd3f0ac46e6b075e72822b516b, type: 2}
