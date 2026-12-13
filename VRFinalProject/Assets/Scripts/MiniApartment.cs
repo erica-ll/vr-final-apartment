@@ -342,6 +342,15 @@ public class MiniApartment : MonoBehaviour
         floor.AddComponent<MeshFilter>().sharedMesh = mesh;
         var r = floor.AddComponent<MeshRenderer>();
         r.sharedMaterials = floorSource.sharedMaterials;
+        m_MiniFloor = r;
+    }
+
+    MeshRenderer m_MiniFloor;
+
+    /// Called by FloorPainter when the full-scale floor gets a new material.
+    public void SetFloorMaterial(Material material)
+    {
+        if (m_MiniFloor && material) m_MiniFloor.sharedMaterial = material;
     }
 
     Vector3 ToApartment(Vector3 world) => fullScaleRoot ? fullScaleRoot.InverseTransformPoint(world) : world;
