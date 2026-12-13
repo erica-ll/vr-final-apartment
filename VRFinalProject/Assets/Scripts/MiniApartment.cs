@@ -265,6 +265,7 @@ public class MiniApartment : MonoBehaviour
             r.sharedMaterials = mr.sharedMaterials;
             r.shadowCastingMode = mr.shadowCastingMode;
             r.receiveShadows = mr.receiveShadows;
+            r.lightProbeUsage = mr.lightProbeUsage;
         }
 
         var bc = src.GetComponent<BoxCollider>();

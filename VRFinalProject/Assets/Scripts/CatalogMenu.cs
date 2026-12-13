@@ -9,13 +9,14 @@ using UnityEngine.UI;
 ///   Home        : [+ Add Furniture] [Paint]
 ///   Categories  : one tile per category            (Back -> Home)
 ///   Items       : one tile per item; click spawns it (Back -> Categories)
-///   Paint       : [Floor]                          (Back -> Home)
+///   Paint       : [Floor] [Walls]                  (Back -> Home)
 ///   Floors      : one square swatch per floor material; click changes the floor (Back -> Paint)
+///   Walls       : one color swatch per paint color; click paints all walls      (Back -> Paint)
 /// Next to it, a quick bar that never changes with the level: [Undo] [Redo] [Show/Hide Miniature].
 /// Close with the X button; reopen with the left controller's menu button (or M in the Editor).
 public class CatalogMenu : MonoBehaviour
 {
-    enum Level { Home, Categories, Items, Paint, Floors }
+    enum Level { Home, Categories, Items, Paint, Floors, Walls }
 
     [Header("Catalog")]
     public List<FurnitureItem> items = new List<FurnitureItem>();
@@ -37,6 +38,8 @@ public class CatalogMenu : MonoBehaviour
 
     [Tooltip("Scene's FloorPainter (on the Floor). Found automatically if left empty.")]
     public FloorPainter floorPainter;
+    [Tooltip("Scene's WallPainter (on RoomLayout). Found automatically if left empty.")]
+    public WallPainter wallPainter;
     [Tooltip("Background tint of the floor swatch that is currently in use.")]
     public Color currentSwatchColor = new Color(0.35f, 0.75f, 1f, 1f);
 
@@ -57,6 +60,7 @@ public class CatalogMenu : MonoBehaviour
     InputAction m_ToggleAction;
     readonly List<GameObject> m_Tiles = new List<GameObject>();
     readonly Dictionary<Button, Material> m_FloorTiles = new Dictionary<Button, Material>();
+    readonly Dictionary<Button, Color> m_WallTiles = new Dictionary<Button, Color>();
     Level m_Level;
 
     void Awake()
@@ -89,6 +93,7 @@ public class CatalogMenu : MonoBehaviour
         if (editor) editor.History.Changed -= RefreshUndoRedo;
         if (miniApartment) miniApartment.VisibilityChanged -= OnMiniVisibilityChanged;
         if (floorPainter) floorPainter.Changed -= OnFloorChanged;
+        if (wallPainter) wallPainter.Changed -= OnWallChanged;
     }
 
     IEnumerator Start()
@@ -101,6 +106,8 @@ public class CatalogMenu : MonoBehaviour
         if (miniatureButton) miniatureButton.gameObject.SetActive(miniApartment != null);
         if (floorPainter == null) floorPainter = FloorPainter.Instance;
         if (floorPainter) floorPainter.Changed += OnFloorChanged;
+        if (wallPainter == null) wallPainter = WallPainter.Instance;
+        if (wallPainter) wallPainter.Changed += OnWallChanged;
         RefreshUndoRedo();
         OnMiniVisibilityChanged(miniApartment && miniApartment.IsShown);
 
@@ -137,7 +144,7 @@ public class CatalogMenu : MonoBehaviour
 
         AddTile("+ Add Furniture", null, ShowCategories);
         var paint = AddTile("Paint", null, ShowPaint);
-        paint.interactable = floorPainter != null;
+        paint.interactable = floorPainter != null || wallPainter != null;
         ResetScroll();
     }
 
@@ -147,9 +154,51 @@ public class CatalogMenu : MonoBehaviour
         SetHeader("Paint", showBack: true);
         ClearTiles();
 
-        var current = floorPainter ? floorPainter.Current : null;
-        AddTile("Floor", floorPainter ? floorPainter.IconFor(current) : null, ShowFloors);
+        if (floorPainter)
+            AddTile("Floor", floorPainter.IconFor(floorPainter.Current), ShowFloors);
+        if (wallPainter)
+            TintIcon(AddTile("Walls", wallPainter.Swatch, ShowWalls), wallPainter.Current);
         ResetScroll();
+    }
+
+    public void ShowWalls()
+    {
+        m_Level = Level.Walls;
+        SetHeader("Walls", showBack: true);
+        ClearTiles();
+        if (wallPainter == null) return;
+
+        foreach (var option in wallPainter.options)
+        {
+            if (option == null) continue;
+            var color = option.color;
+            var tile = AddTile(string.IsNullOrEmpty(option.label) ? "Color" : option.label, wallPainter.Swatch,
+                               () => wallPainter.Paint(color));
+            TintIcon(tile, color);
+            m_WallTiles[tile] = color;
+        }
+        RefreshWallHighlight();
+        ResetScroll();
+    }
+
+    void OnWallChanged(Color _)
+    {
+        RefreshWallHighlight();
+        if (m_Level == Level.Paint) ShowPaint(); // the Walls tile shows the current color
+    }
+
+    void RefreshWallHighlight()
+    {
+        var current = wallPainter ? wallPainter.Current : Color.white;
+        foreach (var pair in m_WallTiles)
+            if (pair.Key && pair.Key.image)
+                pair.Key.image.color = WallPainter.Same(pair.Value, current) ? currentSwatchColor : NormalTileColor;
+    }
+
+    static void TintIcon(Button tile, Color color)
+    {
+        var icon = tile ? tile.transform.Find("Icon")?.GetComponent<Image>() : null;
+        if (icon) { icon.color = color; icon.preserveAspect = true; }
     }
 
     public void ShowFloors()
@@ -172,7 +221,11 @@ public class CatalogMenu : MonoBehaviour
         ResetScroll();
     }
 
-    void OnFloorChanged(Material _) => RefreshFloorHighlight();
+    void OnFloorChanged(Material _)
+    {
+        RefreshFloorHighlight();
+        if (m_Level == Level.Paint) ShowPaint();
+    }
 
     Color NormalTileColor => tileTemplate && tileTemplate.image ? tileTemplate.image.color : Color.white;
 
@@ -221,7 +274,7 @@ public class CatalogMenu : MonoBehaviour
     void GoBack()
     {
         if (m_Level == Level.Items) ShowCategories();
-        else if (m_Level == Level.Floors) ShowPaint();
+        else if (m_Level == Level.Floors || m_Level == Level.Walls) ShowPaint();
         else ShowHome();
     }
 
@@ -305,6 +358,7 @@ public class CatalogMenu : MonoBehaviour
         foreach (var t in m_Tiles) if (t) Destroy(t);
         m_Tiles.Clear();
         m_FloorTiles.Clear();
+        m_WallTiles.Clear();
     }
 
     void ResetScroll()

@@ -2504,31 +2504,6 @@ MonoBehaviour:
   m_Teleporting:
     m_PersistentCalls:
       m_Calls: []
---- !u!114 &372224530
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 372224524}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 2d03eddb0b1e42e785d78b6a1acfd6b6, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::FloorPainter
-  floor: {fileID: 372224527}
-  options:
-  - material: {fileID: 2100000, guid: c72c18a65c5a3ed4ead4b1b025a1a5d8, type: 2}
-    label: Light Oak
-  - material: {fileID: 2100000, guid: 057523c35ac98894fa1692c16a6b2827, type: 2}
-    label: Dark Wood
-  - material: {fileID: 2100000, guid: 901d491d68de4614f94082da47053d79, type: 2}
-    label: Honey Wood
-  - material: {fileID: 2100000, guid: c74fd1bcdfc3dc548aa878748c2c73e3, type: 2}
-    label: Grey Wood
-  - material: {fileID: 2100000, guid: e20fae5a4472e48469ab68229b53bd6c, type: 2}
-    label: Walnut
-  iconZoom: 0.5
 --- !u!64 &372224526
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -2623,6 +2598,31 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &372224530
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 372224524}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2d03eddb0b1e42e785d78b6a1acfd6b6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FloorPainter
+  floor: {fileID: 372224527}
+  options:
+  - material: {fileID: 2100000, guid: c72c18a65c5a3ed4ead4b1b025a1a5d8, type: 2}
+    label: Light Oak
+  - material: {fileID: 2100000, guid: 057523c35ac98894fa1692c16a6b2827, type: 2}
+    label: Dark Wood
+  - material: {fileID: 2100000, guid: 901d491d68de4614f94082da47053d79, type: 2}
+    label: Honey Wood
+  - material: {fileID: 2100000, guid: c74fd1bcdfc3dc548aa878748c2c73e3, type: 2}
+    label: Grey Wood
+  - material: {fileID: 2100000, guid: e20fae5a4472e48469ab68229b53bd6c, type: 2}
+    label: Walnut
+  iconZoom: 0.5
 --- !u!4 &392840065 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 8559772660787471312, guid: d478ef999a9d5dd448be5ffeb6ffa615, type: 3}
@@ -7836,7 +7836,7 @@ MeshRenderer:
   m_DynamicOccludee: 1
   m_StaticShadowCaster: 0
   m_MotionVectors: 1
-  m_LightProbeUsage: 1
+  m_LightProbeUsage: 0
   m_ReflectionProbeUsage: 1
   m_RayTracingMode: 2
   m_RayTraceProcedural: 0
@@ -8655,7 +8655,7 @@ MeshRenderer:
   m_DynamicOccludee: 1
   m_StaticShadowCaster: 0
   m_MotionVectors: 1
-  m_LightProbeUsage: 1
+  m_LightProbeUsage: 0
   m_ReflectionProbeUsage: 1
   m_RayTracingMode: 2
   m_RayTraceProcedural: 0
@@ -11291,7 +11291,7 @@ MeshRenderer:
   m_DynamicOccludee: 1
   m_StaticShadowCaster: 0
   m_MotionVectors: 1
-  m_LightProbeUsage: 1
+  m_LightProbeUsage: 0
   m_ReflectionProbeUsage: 1
   m_RayTracingMode: 2
   m_RayTraceProcedural: 0
@@ -13871,7 +13871,7 @@ MeshRenderer:
   m_DynamicOccludee: 1
   m_StaticShadowCaster: 0
   m_MotionVectors: 1
-  m_LightProbeUsage: 1
+  m_LightProbeUsage: 0
   m_ReflectionProbeUsage: 1
   m_RayTracingMode: 2
   m_RayTraceProcedural: 0
@@ -14635,7 +14635,7 @@ MeshRenderer:
   m_DynamicOccludee: 1
   m_StaticShadowCaster: 0
   m_MotionVectors: 1
-  m_LightProbeUsage: 1
+  m_LightProbeUsage: 0
   m_ReflectionProbeUsage: 1
   m_RayTracingMode: 2
   m_RayTraceProcedural: 0
@@ -14680,6 +14680,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1518885093}
+  - component: {fileID: 1518885094}
   m_Layer: 0
   m_Name: RoomLayout
   m_TagString: Untagged
@@ -14707,6 +14708,36 @@ Transform:
   - {fileID: 2113339508}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1518885094
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1518885092}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 155965f3e739433aaa35da8c11403fd2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::WallPainter
+  wallMaterial: {fileID: 2100000, guid: d8cf02dd3f0ac46e6b075e72822b516b, type: 2}
+  options:
+  - color: {r: 0.93, g: 0.91, b: 0.87, a: 1}
+    label: 
+  - color: {r: 0.8, g: 0.79, b: 0.76, a: 1}
+    label: 
+  - color: {r: 0.78, g: 0.73, b: 0.65, a: 1}
+    label: 
+  - color: {r: 0.67, g: 0.72, b: 0.62, a: 1}
+    label: 
+  - color: {r: 0.6, g: 0.68, b: 0.75, a: 1}
+    label: 
+  - color: {r: 0.2901961, g: 0.015686275, b: 0.015686275, a: 1}
+    label: 
+  - color: {r: 0.89, g: 0.75, b: 0.73, a: 1}
+    label: 
+  - color: {r: 0.33, g: 0.34, b: 0.36, a: 1}
+    label: 
 --- !u!222 &1523883180
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -15207,7 +15238,7 @@ MeshRenderer:
   m_DynamicOccludee: 1
   m_StaticShadowCaster: 0
   m_MotionVectors: 1
-  m_LightProbeUsage: 1
+  m_LightProbeUsage: 0
   m_ReflectionProbeUsage: 1
   m_RayTracingMode: 2
   m_RayTraceProcedural: 0
@@ -15668,7 +15699,7 @@ MeshRenderer:
   m_DynamicOccludee: 1
   m_StaticShadowCaster: 0
   m_MotionVectors: 1
-  m_LightProbeUsage: 1
+  m_LightProbeUsage: 0
   m_ReflectionProbeUsage: 1
   m_RayTracingMode: 2
   m_RayTraceProcedural: 0
@@ -17691,7 +17722,7 @@ MeshRenderer:
   m_DynamicOccludee: 1
   m_StaticShadowCaster: 0
   m_MotionVectors: 1
-  m_LightProbeUsage: 1
+  m_LightProbeUsage: 0
   m_ReflectionProbeUsage: 1
   m_RayTracingMode: 2
   m_RayTraceProcedural: 0
@@ -18533,7 +18564,7 @@ MeshRenderer:
   m_DynamicOccludee: 1
   m_StaticShadowCaster: 0
   m_MotionVectors: 1
-  m_LightProbeUsage: 1
+  m_LightProbeUsage: 0
   m_ReflectionProbeUsage: 1
   m_RayTracingMode: 2
   m_RayTraceProcedural: 0
@@ -20028,7 +20059,7 @@ MeshRenderer:
   m_DynamicOccludee: 1
   m_StaticShadowCaster: 0
   m_MotionVectors: 1
-  m_LightProbeUsage: 1
+  m_LightProbeUsage: 0
   m_ReflectionProbeUsage: 1
   m_RayTracingMode: 2
   m_RayTraceProcedural: 0
@@ -21379,6 +21410,9 @@ MonoBehaviour:
   backButton: {fileID: 2145935938}
   closeButton: {fileID: 1414960901}
   scrollRect: {fileID: 2082893893}
+  floorPainter: {fileID: 0}
+  wallPainter: {fileID: 0}
+  currentSwatchColor: {r: 0.35, g: 0.75, b: 1, a: 1}
   undoButton: {fileID: 1199121116}
   redoButton: {fileID: 1148792958}
   miniatureButton: {fileID: 1812080817}
@@ -21761,7 +21795,7 @@ MeshRenderer:
   m_DynamicOccludee: 1
   m_StaticShadowCaster: 0
   m_MotionVectors: 1
-  m_LightProbeUsage: 1
+  m_LightProbeUsage: 0
   m_ReflectionProbeUsage: 1
   m_RayTracingMode: 2
   m_RayTraceProcedural: 0
