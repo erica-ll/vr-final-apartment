@@ -26,6 +26,8 @@ public class FurnitureToolbar : MonoBehaviour
     Button powerButton, dimButton, brightButton;
     TMP_Text powerLabel, brightnessLabel;
 
+    Button addGroup, makeGroup, ungroup, clearGroup;
+
     void Awake()
     {
         if (editor == null) editor = FurnitureEditor.Instance;
@@ -33,6 +35,7 @@ public class FurnitureToolbar : MonoBehaviour
         if (deleteButton) deleteButton.onClick.AddListener(() => Editor()?.DeleteSelected());
         if (closeButton) closeButton.onClick.AddListener(() => Editor()?.Deselect());
         BuildLightControls();
+        BuildGroupControls();
         panel.SetActive(false);
         transform.localScale = Vector3.one * scale;
     }
@@ -49,12 +52,46 @@ public class FurnitureToolbar : MonoBehaviour
         if (panel.activeSelf != show) panel.SetActive(show);
         if (!show) return;
         UpdateLightControls(sel.GetComponent<FloorLampLighting>());
+        var groups = ed.Groups;
+        SetLabel(addGroup, groups.IsPending(sel) ? "Remove pick" : "Add to group");
+        SetLabel(makeGroup, $"Group ({groups.PendingCount})");
+        makeGroup.interactable = groups.PendingCount >= 2;
+        ungroup.interactable = groups.GroupSize(sel) > 1;
+        clearGroup.interactable = groups.PendingCount > 0;
+        // Grouping controls movement. Destructive actions require explicit ungrouping first.
+        duplicateButton.interactable = deleteButton.interactable = groups.GroupSize(sel) <= 1;
 
         if (titleText)
         {
             var item = sel.item;
             titleText.text = item == null ? sel.name : (string.IsNullOrEmpty(item.displayName) ? item.id : item.displayName);
+            if (groups.GroupSize(sel) > 1) titleText.text += $"  [Group: {groups.GroupSize(sel)}]";
         }
+    }
+
+    static void SetLabel(Button b, string label) { var t=b.GetComponentInChildren<TMP_Text>(true); if(t) t.text=label; }
+    void BuildGroupControls()
+    {
+        var row = new GameObject("GroupControls",typeof(RectTransform),typeof(Image));
+        row.layer=panel.layer;
+        var rect=(RectTransform)row.transform; rect.SetParent(panel.transform,false);
+        rect.anchorMin=rect.anchorMax=new Vector2(.5f,1); rect.pivot=new Vector2(.5f,0);
+        rect.anchoredPosition=new Vector2(0,8); rect.sizeDelta=new Vector2(460,150);
+        row.GetComponent<Image>().color=new Color(.11f,.12f,.15f,.98f);
+        Button Make(string name, float x, float y, UnityEngine.Events.UnityAction action)
+        {
+            var b=Instantiate(duplicateButton,rect); b.name=name;
+            b.onClick=new Button.ButtonClickedEvent(); b.onClick.AddListener(action);
+            var r=(RectTransform)b.transform; r.anchorMin=r.anchorMax=new Vector2(.5f,.5f);
+            r.pivot=new Vector2(.5f,.5f); r.anchoredPosition=new Vector2(x,y); r.sizeDelta=new Vector2(210,62);
+            SetLabel(b,name);
+            var t=b.GetComponentInChildren<TMP_Text>(true); if(t) { t.enableAutoSizing=true; t.fontSizeMin=16; t.fontSizeMax=23; }
+            return b;
+        }
+        addGroup=Make("Add to group",-112,36,()=>Editor().Groups.ToggleSelected());
+        makeGroup=Make("Group",112,36,()=>Editor().Groups.CreateGroup());
+        ungroup=Make("Ungroup",-112,-36,()=>Editor().Groups.UngroupSelected());
+        clearGroup=Make("Clear picks",112,-36,()=>Editor().Groups.ClearPending());
     }
 
     void BuildLightControls()
