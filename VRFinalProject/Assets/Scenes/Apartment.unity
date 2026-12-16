@@ -11110,7 +11110,11 @@ MonoBehaviour:
   floorSource: {fileID: 372224527}
   fullScaleRoot: {fileID: 1274459174}
   wallInset: 0.1
-  wallHeight: 1
+  wallHeight: 0
+  hideFacingWalls: 1
+  facingAngle: 55
+  facingHysteresis: 5
+  outerWallTolerance: 0.3
   pivot: {fileID: 1748227660}
   model: {fileID: 1448283963}
   miniFurniture: {fileID: 1449948959}

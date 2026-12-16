@@ -244,7 +244,7 @@ public class MiniHandDock : MonoBehaviour
         if (!GetHandPose(out var handPos, out _)) return false;
         Vector3 d = handPos - m_Mini.PivotPosition;
         float reach = m_Mini.Radius * m_Mini.modelScale + grabMargin;
-        float wallTop = m_Mini.wallHeight * m_Mini.modelScale;
+        float wallTop = m_Mini.WallTop * m_Mini.modelScale;
         return new Vector2(d.x, d.z).magnitude <= reach && d.y >= -grabMargin && d.y <= wallTop + grabMargin;
     }
 

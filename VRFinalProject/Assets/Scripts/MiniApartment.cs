@@ -28,8 +28,17 @@ public class MiniApartment : MonoBehaviour
     public float wallInset = 0.1f;
 
     [Header("Walls")]
-    [Tooltip("Miniature walls are cut down to this height (apartment meters) so you can look inside. 0 = full height.")]
-    public float wallHeight = 1f;
+    [Tooltip("Miniature walls are cut down to this height (apartment meters). 0 = full height (the walls facing the user are hidden instead, see below).")]
+    public float wallHeight = 0f;
+    [Tooltip("Hide the outer walls that face the user, so you can look in; the far walls stay. Updates as the model turns.")]
+    public bool hideFacingWalls = true;
+    [Tooltip("A wall is hidden when its outward side points within this angle (degrees) of the user's direction. "
+           + "55: looking straight at a wall hides just that one; looking toward a corner hides the two walls of that corner.")]
+    [Range(10f, 85f)] public float facingAngle = 55f;
+    [Tooltip("Extra degrees before a hidden wall comes back, so walls don't flicker at the boundary.")]
+    public float facingHysteresis = 5f;
+    [Tooltip("Pieces this close (apartment meters) to the room's outer edge count as outer walls; the rest are never hidden.")]
+    public float outerWallTolerance = 0.3f;
 
     [Header("Structure")]
     public Transform pivot;
@@ -50,6 +59,8 @@ public class MiniApartment : MonoBehaviour
     /// Parent for miniature furniture (local units = apartment meters).
     public Transform FurnitureRoot => miniFurniture;
     public bool IsShown => pivot && pivot.gameObject.activeSelf;
+    /// Height of the model's walls, in apartment meters.
+    public float WallTop => wallHeight > 0f ? wallHeight : m_RoomBounds.max.y;
     /// Center of the room's floor, in apartment coordinates.
     public Vector3 RoomCenter => new Vector3(m_RoomBounds.center.x, 0f, m_RoomBounds.center.z);
     public float Yaw => m_Yaw;
@@ -181,6 +192,99 @@ public class MiniApartment : MonoBehaviour
         pivot.localPosition = new Vector3(0f, 0f, m_Radius * modelScale);
     }
 
+    // ---------- Hiding the walls that face the user ----------
+
+    /// One copied wall piece of an outer wall, with that wall's outward direction (model space: ±X or ±Z).
+    struct OuterWall
+    {
+        public Vector3 normal;
+        public Renderer renderer;
+        public Collider collider;
+    }
+
+    readonly System.Collections.Generic.List<OuterWall> m_OuterWalls = new System.Collections.Generic.List<OuterWall>();
+    // Hidden state per side (+X, -X, +Z, -Z), for the hysteresis
+    readonly bool[] m_SideHidden = new bool[4];
+
+    static readonly Vector3[] k_Sides = { Vector3.right, Vector3.left, Vector3.forward, Vector3.back };
+
+    void LateUpdate()
+    {
+        if (!IsShown || m_OuterWalls.Count == 0) return;
+        var cam = Camera.main;
+        if (!hideFacingWalls || cam == null) { SetSidesHidden(null); return; }
+
+        // Direction from the room's center to the eyes, in the model's (= apartment) space, flattened
+        Vector3 eye = model.InverseTransformPoint(cam.transform.position);
+        Vector3 dir = eye - new Vector3(m_RoomBounds.center.x, 0f, m_RoomBounds.center.z);
+        dir.y = 0f;
+        // Eyes (almost) straight above the room, or inside it: nothing is in the way
+        bool inside = Mathf.Abs(dir.x) < m_RoomBounds.extents.x && Mathf.Abs(dir.z) < m_RoomBounds.extents.z;
+        if (inside || dir.sqrMagnitude < 1e-6f) { SetSidesHidden(null); return; }
+
+        for (int i = 0; i < 4; i++)
+        {
+            float angle = Vector3.Angle(k_Sides[i], dir);
+            if (m_SideHidden[i]) { if (angle > facingAngle + facingHysteresis) m_SideHidden[i] = false; }
+            else if (angle < facingAngle) m_SideHidden[i] = true;
+        }
+        SetSidesHidden(m_SideHidden);
+    }
+
+    /// Applies the hidden state per side (null = show everything). Colliders go too, so the dominant hand's
+    /// ray reaches into the model through a hidden wall.
+    void SetSidesHidden(bool[] hidden)
+    {
+        if (hidden == null) System.Array.Clear(m_SideHidden, 0, 4);
+        foreach (var w in m_OuterWalls)
+        {
+            int side = System.Array.IndexOf(k_Sides, w.normal);
+            bool show = hidden == null || side < 0 || !hidden[side];
+            if (w.renderer && w.renderer.enabled != show) w.renderer.enabled = show;
+            if (w.collider && w.collider.enabled != show) w.collider.enabled = show;
+        }
+    }
+
+    /// Finds the copied pieces that belong to the room's outer walls (thin pieces lying along an edge of the
+    /// room's bounds) and remembers which side each one is on. Interior walls are left alone.
+    void CollectOuterWalls(Transform room)
+    {
+        m_OuterWalls.Clear();
+        foreach (var mf in room.GetComponentsInChildren<MeshFilter>(true))
+        {
+            var r = mf.GetComponent<Renderer>();
+            if (mf.sharedMesh == null || r == null) continue;
+            Bounds b = ModelBounds(mf);
+            Vector3 normal;
+            if (b.size.x <= b.size.z)       // runs along Z: west or east wall
+            {
+                if (Mathf.Abs(b.center.x - m_RoomBounds.min.x) < outerWallTolerance) normal = Vector3.left;
+                else if (Mathf.Abs(b.center.x - m_RoomBounds.max.x) < outerWallTolerance) normal = Vector3.right;
+                else continue;
+            }
+            else                            // runs along X: south or north wall
+            {
+                if (Mathf.Abs(b.center.z - m_RoomBounds.min.z) < outerWallTolerance) normal = Vector3.back;
+                else if (Mathf.Abs(b.center.z - m_RoomBounds.max.z) < outerWallTolerance) normal = Vector3.forward;
+                else continue;
+            }
+            m_OuterWalls.Add(new OuterWall { normal = normal, renderer = r, collider = mf.GetComponent<Collider>() });
+        }
+    }
+
+    /// Bounds of a copied mesh in the model's space (works while the model is hidden, unlike Renderer.bounds).
+    Bounds ModelBounds(MeshFilter mf)
+    {
+        Bounds mb = mf.sharedMesh.bounds;
+        var b = new Bounds(model.InverseTransformPoint(mf.transform.TransformPoint(mb.center)), Vector3.zero);
+        for (int i = 0; i < 8; i++)
+        {
+            var c = mb.center + Vector3.Scale(mb.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+            b.Encapsulate(model.InverseTransformPoint(mf.transform.TransformPoint(c)));
+        }
+        return b;
+    }
+
     // ---------- Building the room copy ----------
 
     void BuildRoom()
@@ -218,6 +322,7 @@ public class MiniApartment : MonoBehaviour
                 m_RoomBounds.max.x - wallInset, m_RoomBounds.max.z - wallInset);
 
         if (wallHeight > 0f) CutWalls(room, wallHeight);
+        CollectOuterWalls(room);
         if (floorSource) BuildFloor(room);
         BuildRayBlocker(room);
 
