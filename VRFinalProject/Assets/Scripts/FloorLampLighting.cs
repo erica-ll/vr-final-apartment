@@ -1,56 +1,105 @@
 using UnityEngine;
 
-/// Per-instance lighting state. Miniatures edit their canonical lamp but emit no light.
+/// Two shade-directed beams share one per-instance power/brightness state.
+/// Miniatures edit the canonical lamp but never emit light themselves.
 [DisallowMultipleComponent]
 public class FloorLampLighting : MonoBehaviour
 {
     [SerializeField] bool isOn = true;
     [SerializeField, Range(0, 1)] float brightness = 0.7f;
-    [SerializeField] Vector3 bulbPosition = new Vector3(0, 1.68f, 0);
     [SerializeField] Color lightColor = new Color(1f, 0.82f, 0.62f);
-    [SerializeField, Min(0)] float maximumIntensity = 3f;
-    [SerializeField, Min(0.1f)] float lightRange = 5f;
+
+    [Header("Upper bowl: broad upward wash")]
+    [SerializeField] Vector3 bulbPosition = new Vector3(0.0852f, 1.748f, 0);
+    [SerializeField, Min(0)] float maximumIntensity = 6f;
+    [SerializeField, Min(0.1f)] float lightRange = 4.5f;
+    [SerializeField, Range(1, 179)] float upperOuterAngle = 130f;
+    [SerializeField, Range(0, 179)] float upperInnerAngle = 35f;
+
+    [Header("Reading head: soft downward pool")]
+    [SerializeField] Vector3 readingPosition = new Vector3(-0.1905f, 1.068f, 0);
+    [SerializeField] Vector3 readingDirection = new Vector3(-1, -1, 0);
+    [SerializeField, Min(0)] float readingIntensityRatio = 0.7f;
+    [SerializeField, Min(0.1f)] float readingRange = 3.5f;
+    [SerializeField, Range(1, 179)] float readingOuterAngle = 70f;
+    [SerializeField, Range(0, 179)] float readingInnerAngle = 18f;
+
     [SerializeField, HideInInspector] Light bulb;
+    [SerializeField, HideInInspector] Light readingBulb;
 
     public bool IsOn => isOn;
     public float Brightness => brightness;
+    // Keep the existing API for toolbar and history integrations.
     public Light Source => bulb;
+    public Light ReadingSource => readingBulb;
 
-    void Awake() { EnsureLight(); RefreshLight(); }
+    void Awake() { EnsureLights(); RefreshLight(); }
     void OnEnable() { RefreshLight(); }
-    void OnDisable() { if (bulb) bulb.enabled = false; }
+    void OnDisable()
+    {
+        if (bulb) bulb.enabled = false;
+        if (readingBulb) readingBulb.enabled = false;
+    }
     void LateUpdate() { RefreshLight(); }
 
-    void EnsureLight()
+    void EnsureLights()
     {
-        if (bulb) return;
-        // Reuse the child when Unity duplicates an already running lamp.
-        var child = transform.Find("LampLight");
-        if (child) bulb = child.GetComponent<Light>();
-        if (!bulb)
+        bulb = GetOrCreateLight(bulb, "LampLight");
+        readingBulb = GetOrCreateLight(readingBulb, "ReadingLight");
+        Aim(bulb, bulbPosition, Vector3.up);
+        Aim(readingBulb, readingPosition, readingDirection);
+    }
+
+    Light GetOrCreateLight(Light existing, string childName)
+    {
+        if (!existing)
         {
-            var go = new GameObject("LampLight");
-            go.transform.SetParent(transform, false);
-            bulb = go.AddComponent<Light>();
+            var child = transform.Find(childName);
+            if (child) existing = child.GetComponent<Light>();
+            if (!existing)
+            {
+                var go = new GameObject(childName);
+                go.transform.SetParent(transform, false);
+                existing = go.AddComponent<Light>();
+            }
         }
-        bulb.transform.localPosition = bulbPosition;
-        bulb.type = LightType.Point;
-        bulb.shadows = LightShadows.None; // Keep movable lights affordable on Quest.
+        existing.type = LightType.Spot;
+        // Native spot attenuation supplies the soft edge without shadow-map cost on Quest.
+        existing.shadows = LightShadows.None;
 #if UNITY_EDITOR
-        // Editor-only API (not in player builds); lights created at runtime are Realtime anyway.
-        bulb.lightmapBakeType = LightmapBakeType.Realtime;
+        existing.lightmapBakeType = LightmapBakeType.Realtime;
 #endif
+        return existing;
+    }
+
+    static void Aim(Light light, Vector3 position, Vector3 direction)
+    {
+        direction = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector3.down;
+        light.transform.localPosition = position;
+        light.transform.localRotation = Quaternion.LookRotation(direction,
+            Mathf.Abs(Vector3.Dot(direction, Vector3.up)) > .99f ? Vector3.forward : Vector3.up);
     }
 
     public void RefreshLight()
     {
-        if (!bulb) return;
         var instance = GetComponent<FurnitureInstance>();
         bool mini = instance && instance.IsMini;
-        bulb.enabled = isActiveAndEnabled && !mini && isOn && brightness > 0;
-        bulb.color = lightColor;
-        bulb.range = lightRange;
-        bulb.intensity = maximumIntensity * brightness;
+        bool emit = isActiveAndEnabled && !mini && isOn && brightness > 0;
+        UpdateBeam(bulb, emit, maximumIntensity, lightRange, upperInnerAngle, upperOuterAngle);
+        UpdateBeam(readingBulb, emit, maximumIntensity * readingIntensityRatio,
+            readingRange, readingInnerAngle, readingOuterAngle);
+    }
+
+    void UpdateBeam(Light light, bool emit, float intensity, float range, float inner, float outer)
+    {
+        if (!light) return;
+        light.enabled = emit;
+        light.color = lightColor;
+        light.range = Mathf.Max(.1f, range);
+        light.intensity = Mathf.Max(0, intensity) * brightness;
+        light.spotAngle = Mathf.Clamp(outer, 1, 179);
+        // A small bright core and broad transition avoid a hard circular boundary.
+        light.innerSpotAngle = Mathf.Clamp(inner, 0, light.spotAngle - 1);
     }
 
     public void SetState(bool on, float value)

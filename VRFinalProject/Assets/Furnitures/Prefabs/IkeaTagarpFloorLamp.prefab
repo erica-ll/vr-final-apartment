@@ -324,8 +324,17 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   isOn: 1
   brightness: 0.7
-  bulbPosition: {x: 0, y: 1.68, z: 0}
+  bulbPosition: {x: 0.0852, y: 1.748, z: 0}
   lightColor: {r: 1, g: 0.82, b: 0.62, a: 1}
-  maximumIntensity: 3
-  lightRange: 5
+  maximumIntensity: 6
+  lightRange: 4.5
+  upperOuterAngle: 130
+  upperInnerAngle: 35
+  readingPosition: {x: -0.1905, y: 1.068, z: 0}
+  readingDirection: {x: -1, y: -1, z: 0}
+  readingIntensityRatio: 0.7
+  readingRange: 3.5
+  readingOuterAngle: 70
+  readingInnerAngle: 18
+  readingBulb: {fileID: 0}
   bulb: {fileID: 0}
