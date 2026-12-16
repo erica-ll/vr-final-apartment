@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using TMPro;
@@ -14,6 +15,9 @@ using UnityEngine.UI;
 ///   Walls       : one color swatch per paint color; click paints all walls      (Back -> Paint)
 /// Next to it, a quick bar that never changes with the level: [Undo] [Redo] [Help & Settings].
 /// (The miniature has no menu button: it lives on the non-dominant hand, see MiniHandDock.)
+/// Header: a breadcrumb path like  Menu > Add Furniture > Sofas. Earlier crumbs are buttons that jump straight back
+/// to that page; Back goes up one level. Every page declares its whole path (SetPath), so deeper nesting only
+/// needs a longer path.
 /// Close with the X button; reopen with the left controller's menu button (or M in the Editor).
 public class CatalogMenu : MonoBehaviour
 {
@@ -31,6 +35,11 @@ public class CatalogMenu : MonoBehaviour
     public RectTransform content;
     public Button tileTemplate;          // inactive template: Image + Button, children "Icon" (Image) and "Label" (TMP)
     public TMP_Text titleText;
+    [Tooltip("Row in the header that holds the breadcrumb path (needs a HorizontalLayoutGroup). Empty = plain title.")]
+    public RectTransform breadcrumb;
+    public float crumbFontSize = 20f;
+    public Color crumbLinkColor = new Color(0.61f, 0.78f, 1f, 1f);
+    public Color crumbSeparatorColor = new Color(1f, 1f, 1f, 0.45f);
     public Button backButton;
     public Button closeButton;
     public ScrollRect scrollRect;
@@ -139,7 +148,7 @@ public class CatalogMenu : MonoBehaviour
     public void ShowHome()
     {
         m_Level = Level.Home;
-        SetHeader("Menu", showBack: false);
+        SetPath(HomeCrumb);
         ClearTiles();
 
         AddTile("+ Add Furniture", null, ShowCategories);
@@ -151,7 +160,7 @@ public class CatalogMenu : MonoBehaviour
     public void ShowPaint()
     {
         m_Level = Level.Paint;
-        SetHeader("Paint", showBack: true);
+        SetPath(HomeCrumb, PaintCrumb);
         ClearTiles();
 
         if (floorPainter)
@@ -164,7 +173,7 @@ public class CatalogMenu : MonoBehaviour
     public void ShowWalls()
     {
         m_Level = Level.Walls;
-        SetHeader("Walls", showBack: true);
+        SetPath(HomeCrumb, PaintCrumb, ("Walls", ShowWalls));
         ClearTiles();
         if (wallPainter == null) return;
 
@@ -204,7 +213,7 @@ public class CatalogMenu : MonoBehaviour
     public void ShowFloors()
     {
         m_Level = Level.Floors;
-        SetHeader("Floor", showBack: true);
+        SetPath(HomeCrumb, PaintCrumb, ("Floor", ShowFloors));
         ClearTiles();
         if (floorPainter == null) return;
 
@@ -240,7 +249,7 @@ public class CatalogMenu : MonoBehaviour
     public void ShowCategories()
     {
         m_Level = Level.Categories;
-        SetHeader("Add Furniture", showBack: true);
+        SetPath(HomeCrumb, AddFurnitureCrumb);
         ClearTiles();
 
         var seen = new List<string>();
@@ -258,7 +267,7 @@ public class CatalogMenu : MonoBehaviour
     public void ShowCategory(string category)
     {
         m_Level = Level.Items;
-        SetHeader(Pretty(category), showBack: true);
+        SetPath(HomeCrumb, AddFurnitureCrumb, (Pretty(category), () => ShowCategory(category)));
         ClearTiles();
 
         foreach (var item in items)
@@ -271,10 +280,10 @@ public class CatalogMenu : MonoBehaviour
         ResetScroll();
     }
 
+    /// Up one level: the page before the current one in the path.
     void GoBack()
     {
-        if (m_Level == Level.Items) ShowCategories();
-        else if (m_Level == Level.Floors || m_Level == Level.Walls) ShowPaint();
+        if (m_Path.Length >= 2) m_Path[m_Path.Length - 2].open?.Invoke();
         else ShowHome();
     }
 
@@ -294,10 +303,162 @@ public class CatalogMenu : MonoBehaviour
 
     // ---------- Helpers ----------
 
-    void SetHeader(string title, bool showBack)
+    // ---------- Breadcrumb path ----------
+
+    (string label, Action open) HomeCrumb => ("Menu", ShowHome);
+    (string label, Action open) PaintCrumb => ("Paint", ShowPaint);
+    (string label, Action open) AddFurnitureCrumb => ("Add Furniture", ShowCategories);
+
+    (string label, Action open)[] m_Path = new (string, Action)[0];
+    readonly List<GameObject> m_Crumbs = new List<GameObject>();
+
+    /// Sets the header to the path of the page being shown, root first, current page last.
+    /// Each entry's `open` re-opens that page (used by the crumb buttons and by Back).
+    void SetPath(params (string label, Action open)[] path)
     {
-        if (titleText) titleText.text = title;
-        if (backButton) backButton.gameObject.SetActive(showBack);
+        m_Path = path;
+        string current = path.Length > 0 ? path[path.Length - 1].label : "";
+        if (backButton) backButton.gameObject.SetActive(path.Length > 1);
+        if (titleText) titleText.text = current;
+        if (breadcrumb == null) return; // no breadcrumb row: plain title
+        if (titleText) titleText.gameObject.SetActive(false);
+        BuildCrumbs();
+    }
+
+    float CrumbHeight => Mathf.Round(crumbFontSize * 1.45f);
+
+    void BuildCrumbs()
+    {
+        // Row lays the crumbs out at their own size, vertically centered (not stretched to the header's height)
+        var row = breadcrumb.GetComponent<HorizontalLayoutGroup>();
+        if (row)
+        {
+            row.childAlignment = TextAnchor.MiddleCenter;
+            row.childControlWidth = row.childControlHeight = true;
+            row.childForceExpandWidth = row.childForceExpandHeight = false;
+        }
+
+        foreach (var go in m_Crumbs) if (go) Destroy(go);
+        m_Crumbs.Clear();
+
+        // Which crumbs fit: drop the oldest ones after the root (shown as "...") until the path fits the row
+        int n = m_Path.Length;
+        int skipFrom = 1, skipCount = 0;
+        float available = breadcrumb.rect.width;
+        while (n - skipCount > 2 && PathWidth(skipFrom, skipCount) > available) skipCount++;
+
+        for (int i = 0; i < n; i++)
+        {
+            if (i >= skipFrom && i < skipFrom + skipCount)
+            {
+                if (i == skipFrom) { AddSeparator(); AddCrumbText("...", crumbSeparatorColor); }
+                continue;
+            }
+            if (i > 0) AddSeparator();
+            if (i == n - 1) AddCrumbText(m_Path[i].label, Color.white, bold: true); // where the user is
+            else AddCrumbButton(m_Path[i].label, m_Path[i].open);
+        }
+    }
+
+    float PathWidth(int skipFrom, int skipCount)
+    {
+        float w = 0f;
+        int parts = 0;
+        for (int i = 0; i < m_Path.Length; i++)
+        {
+            if (i >= skipFrom && i < skipFrom + skipCount) { if (i == skipFrom) { w += TextWidth("...") + TextWidth(">"); parts += 2; } continue; }
+            w += TextWidth(m_Path[i].label, i == m_Path.Length - 1) + CrumbPadding;
+            parts++;
+            if (i > 0) { w += TextWidth(">"); parts++; }
+        }
+        var layout = breadcrumb.GetComponent<HorizontalLayoutGroup>();
+        return w + (layout ? layout.spacing * Mathf.Max(0, parts - 1) + layout.padding.horizontal : 0f);
+    }
+
+    const float CrumbPadding = 10f; // left + right, around a clickable crumb's text
+
+    float TextWidth(string text, bool bold = false)
+    {
+        if (titleText == null) return text.Length * crumbFontSize * 0.55f;
+        var style = titleText.fontStyle;
+        float size = titleText.fontSize;
+        titleText.fontStyle = bold ? FontStyles.Bold : FontStyles.Normal;
+        titleText.fontSize = crumbFontSize;
+        float w = titleText.GetPreferredValues(text).x;
+        titleText.fontStyle = style;
+        titleText.fontSize = size;
+        return w > 0f && !float.IsNaN(w) ? w : text.Length * crumbFontSize * 0.55f; // rough guess if TMP can't measure yet
+    }
+
+    TextMeshProUGUI NewCrumbLabel(Transform parent, string text, Color color, bool bold)
+    {
+        var go = new GameObject("Label", typeof(RectTransform));
+        go.transform.SetParent(parent, false);
+        var label = go.AddComponent<TextMeshProUGUI>();
+        if (titleText) { label.font = titleText.font; label.fontSharedMaterial = titleText.fontSharedMaterial; }
+        label.text = text;
+        label.fontSize = crumbFontSize;
+        label.fontStyle = bold ? FontStyles.Bold : FontStyles.Normal;
+        label.color = color;
+        label.alignment = TextAlignmentOptions.Center;
+        label.textWrappingMode = TextWrappingModes.NoWrap;
+        label.raycastTarget = false;
+        return label;
+    }
+
+    void AddCrumbText(string text, Color color, bool bold = false)
+    {
+        var label = NewCrumbLabel(breadcrumb, text, color, bold);
+        FitToText(label, bold);
+        label.gameObject.name = "Crumb";
+        m_Crumbs.Add(label.gameObject);
+    }
+
+    void FitToText(TMP_Text label, bool bold)
+    {
+        var size = label.gameObject.AddComponent<LayoutElement>();
+        size.minWidth = size.preferredWidth = TextWidth(label.text, bold);
+        size.minHeight = size.preferredHeight = CrumbHeight;
+        size.flexibleWidth = size.flexibleHeight = 0f;
+    }
+
+    void AddSeparator()
+    {
+        var label = NewCrumbLabel(breadcrumb, ">", crumbSeparatorColor, false);
+        FitToText(label, false);
+        label.gameObject.name = "Separator";
+        m_Crumbs.Add(label.gameObject);
+    }
+
+    /// A crumb you can click: its text in the link color, with a faint highlight behind it on hover / press.
+    void AddCrumbButton(string text, Action open)
+    {
+        var go = new GameObject("Crumb", typeof(RectTransform));
+        go.transform.SetParent(breadcrumb, false);
+        var bg = go.AddComponent<Image>();
+        bg.color = Color.white; // the button's tint sets the visible alpha (normal = invisible)
+        if (tileTemplate && tileTemplate.image) { bg.sprite = tileTemplate.image.sprite; bg.type = Image.Type.Sliced; }
+        var button = go.AddComponent<Button>();
+        button.targetGraphic = bg;
+        var colors = button.colors;
+        colors.normalColor = new Color(1f, 1f, 1f, 0f);
+        colors.highlightedColor = new Color(1f, 1f, 1f, 0.15f);
+        colors.pressedColor = new Color(1f, 1f, 1f, 0.3f);
+        colors.selectedColor = new Color(1f, 1f, 1f, 0f);
+        button.colors = colors;
+        button.onClick.AddListener(() => open?.Invoke());
+        // Exactly as big as its text (plus a little padding), like a link on a computer
+        var size = go.AddComponent<LayoutElement>();
+        size.minWidth = size.preferredWidth = TextWidth(text) + CrumbPadding;
+        size.minHeight = size.preferredHeight = CrumbHeight;
+        size.flexibleWidth = size.flexibleHeight = 0f;
+
+        var label = NewCrumbLabel(go.transform, text, crumbLinkColor, false);
+        var rt = label.rectTransform;
+        rt.anchorMin = Vector2.zero;
+        rt.anchorMax = Vector2.one;
+        rt.offsetMin = rt.offsetMax = Vector2.zero;
+        m_Crumbs.Add(go);
     }
 
     void PlaceInFrontOfUser()
