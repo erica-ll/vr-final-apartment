@@ -37,11 +37,14 @@ public class FurnitureEditor : MonoBehaviour
     /// MiniApartment uses this to make its miniature twin.
     public event Action<FurnitureInstance> FurnitureCreated;
 
+    public FurnitureGrouping Groups { get; private set; }
     Pose m_GrabStartPose;
 
     void Awake()
     {
         Instance = this;
+        Groups = gameObject.AddComponent<FurnitureGrouping>();
+        Groups.editor = this;
     }
 
     void OnDestroy()
@@ -75,7 +78,7 @@ public class FurnitureEditor : MonoBehaviour
 
     public void DuplicateSelected()
     {
-        if (Selected == null) return;
+        if (Selected == null || IsGrabbing || Groups.GroupSize(Selected) > 1) return;
         var src = Selected.Canonical;
         var view = SelectedView ? SelectedView : src;
 
@@ -107,7 +110,7 @@ public class FurnitureEditor : MonoBehaviour
 
     public void DeleteSelected()
     {
-        if (Selected == null) return;
+        if (Selected == null || IsGrabbing || Groups.GroupSize(Selected) > 1) return;
         var go = Selected.gameObject;
         Deselect();
         go.SetActive(false); // kept hidden so Undo can bring it back
@@ -133,12 +136,14 @@ public class FurnitureEditor : MonoBehaviour
 
     public void Undo()
     {
+        if (IsGrabbing) return;
         History.Undo();
         DropSelectionIfHidden();
     }
 
     public void Redo()
     {
+        if (IsGrabbing) return;
         History.Redo();
         DropSelectionIfHidden();
     }
@@ -148,6 +153,7 @@ public class FurnitureEditor : MonoBehaviour
     /// fi = the piece in the user's hand (full-scale or mini). Undo always records the full-scale one.
     internal void BeginGrab(FurnitureInstance fi)
     {
+        Groups.BeginMove(fi);
         IsGrabbing = true;
         var c = fi.Canonical;
         m_GrabStartPose = new Pose(c.transform.position, c.transform.rotation);
@@ -157,6 +163,7 @@ public class FurnitureEditor : MonoBehaviour
     internal void EndGrab(FurnitureInstance fi)
     {
         IsGrabbing = false;
+        if (Groups.EndMove()) return;
         fi = fi.Canonical;
         var end = new Pose(fi.transform.position, fi.transform.rotation);
         bool moved = Vector3.Distance(end.position, m_GrabStartPose.position) > 0.001f ||

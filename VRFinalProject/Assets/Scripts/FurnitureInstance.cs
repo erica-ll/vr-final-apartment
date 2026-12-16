@@ -37,6 +37,7 @@ public class FurnitureInstance : MonoBehaviour
         mini.item = full.item;
         mini.gameObject.SetActive(full.gameObject.activeSelf);
         full.PushPoseToTwin();
+        mini.GetComponent<FloorLampLighting>()?.RefreshLight();
     }
 
     XRGrabInteractable m_Grab;
@@ -60,6 +61,8 @@ public class FurnitureInstance : MonoBehaviour
     {
         m_Grab = GetComponent<XRGrabInteractable>();
         m_Home = transform.parent;
+        if (m_Grab) m_Grab.selectFilters.Add(new UnityEngine.XR.Interaction.Toolkit.Filtering.XRSelectFilterDelegate(
+            (_, __) => !FurnitureEditor.Instance || !FurnitureEditor.Instance.IsGrabbing || IsGrabbed));
 
         // A duplicate may have copied the original's selection box: remove it, and never count it as furniture mesh
         foreach (var t in GetComponentsInChildren<Transform>(true))
