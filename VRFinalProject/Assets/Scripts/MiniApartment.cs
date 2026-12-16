@@ -1,20 +1,18 @@
 using System;
-using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
 using UnityEngine.XR.Interaction.Toolkit.Locomotion.Teleportation;
 
-/// A small copy of the apartment that floats in front of the user ("summoned" from the main menu).
-/// The model itself can't be grabbed; it has its own buttons: [Turn L] [Turn R] [-] [+] [Hide].
+/// A small copy of the apartment ("world in miniature"). MiniHandDock (same GameObject) carries it on the
+/// non-dominant hand and handles all its controls (show / hide, set down, carry, turn, resize).
+/// The model itself can't be grabbed; the furniture twins inside it can (dominant hand).
 ///
 /// Hierarchy (built in the scene):
-///   MiniApartment        this script. Placed in front of the user on Show(). Its origin is where the buttons are.
-///     Pivot              rotated (yaw) and scaled (e.g. 0.1 = 1:10). Sits behind the buttons, at the model's center.
+///   MiniApartment        this script. Moved around by MiniHandDock (or placed in front of the user by Show()).
+///     Pivot              rotated (yaw) and scaled (e.g. 0.04 = 1:25), at the model's center.
 ///       Model            shifted so the apartment's center lies on the Pivot.
 ///                        Inside Model, local coordinates == full-scale apartment coordinates (Furniture's space).
 ///         Room           (created at runtime) mesh-only copy of the room: walls etc. + a floor
 ///         MiniFurniture  parent for the miniature twins of the furniture (one per full-scale piece)
-///     Controls           world-space canvas with the buttons; does not turn or scale with the model.
 public class MiniApartment : MonoBehaviour
 {
     public static MiniApartment Instance { get; private set; }
@@ -37,34 +35,17 @@ public class MiniApartment : MonoBehaviour
     public Transform pivot;
     public Transform model;
     public Transform miniFurniture;
-    public GameObject controls;
-    public TMP_Text titleText;
-
-    [Header("Buttons")]
-    public Button turnLeftButton;
-    public Button turnRightButton;
-    public Button smallerButton;
-    public Button biggerButton;
-    public Button hideButton;
 
     [Header("Scale and rotation")]
     public float modelScale = 0.1f;
-    public float minScale = 0.05f;
+    public float minScale = 0.025f;
     public float maxScale = 0.2f;
-    [Tooltip("Each +/- press multiplies / divides the scale by this.")]
-    public float scaleStep = 1.25f;
-    [Tooltip("Degrees per Turn press.")]
-    public float turnStep = 15f;
 
-    [Header("Placement (meters)")]
-    [Tooltip("Horizontal distance from the head to the buttons when summoned.")]
+    [Header("Show() placement (meters)")]
+    [Tooltip("Horizontal distance from the head to the near edge of the model when placed in front of the user.")]
     public float summonDistance = 0.45f;
-    [Tooltip("How far below eye level the buttons are.")]
+    [Tooltip("How far below eye level the model's floor is.")]
     public float summonDrop = 0.7f;
-    [Tooltip("Gap between the buttons and the near edge of the model.")]
-    public float gap = 0.05f;
-    [Tooltip("Height of the model's floor above the buttons.")]
-    public float floorAboveControls = 0.03f;
 
     /// Parent for miniature furniture (local units = apartment meters).
     public Transform FurnitureRoot => miniFurniture;
@@ -72,6 +53,8 @@ public class MiniApartment : MonoBehaviour
     /// Center of the room's floor, in apartment coordinates.
     public Vector3 RoomCenter => new Vector3(m_RoomBounds.center.x, 0f, m_RoomBounds.center.z);
     public float Yaw => m_Yaw;
+    /// Half of the room's diagonal, in apartment meters (multiply by modelScale for world meters).
+    public float Radius => m_Radius;
 
     /// Fired after Show / Hide.
     public event Action<bool> VisibilityChanged;
@@ -83,12 +66,6 @@ public class MiniApartment : MonoBehaviour
     void Awake()
     {
         Instance = this;
-        if (turnLeftButton) turnLeftButton.onClick.AddListener(() => Turn(-turnStep));
-        if (turnRightButton) turnRightButton.onClick.AddListener(() => Turn(turnStep));
-        if (smallerButton) smallerButton.onClick.AddListener(() => SetScale(modelScale / scaleStep));
-        if (biggerButton) biggerButton.onClick.AddListener(() => SetScale(modelScale * scaleStep));
-        if (hideButton) hideButton.onClick.AddListener(Hide);
-
         BuildRoom();
         ApplyLayout();
         SetVisible(false);
@@ -142,6 +119,20 @@ public class MiniApartment : MonoBehaviour
 
     public void Hide() => SetVisible(false);
 
+    /// Shows the model where it is (MiniHandDock moves it itself).
+    public void ShowInPlace() => SetVisible(true);
+
+    /// Model center (floor level) in world space.
+    public Vector3 PivotPosition => pivot ? pivot.position : transform.position;
+
+    /// Moves the whole miniature so the model's center (floor level) is at `position`, facing `yaw` degrees.
+    public void PlacePivotAt(Vector3 position, float yaw)
+    {
+        transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+        Vector3 offset = pivot ? pivot.position - transform.position : Vector3.zero;
+        transform.position = position - offset;
+    }
+
     public void Toggle()
     {
         if (IsShown) Hide();
@@ -151,7 +142,6 @@ public class MiniApartment : MonoBehaviour
     void SetVisible(bool on)
     {
         if (pivot) pivot.gameObject.SetActive(on);
-        if (controls) controls.SetActive(on);
         VisibilityChanged?.Invoke(on);
     }
 
@@ -170,6 +160,7 @@ public class MiniApartment : MonoBehaviour
 
     public void Turn(float degrees)
     {
+        if (Mathf.Approximately(degrees, 0f)) return;
         m_Yaw = Mathf.Repeat(m_Yaw + degrees, 360f);
         ApplyLayout();
     }
@@ -180,19 +171,14 @@ public class MiniApartment : MonoBehaviour
         ApplyLayout();
     }
 
-    /// Puts the model behind the buttons. The model's near edge stays at the same distance whatever the
-    /// scale, so it never grows into the user and the buttons never move.
+    /// The Pivot sits ahead of this object's origin by the model's radius, so for Show() the model's near edge
+    /// stays at the same distance from the user whatever the scale. (MiniHandDock places the Pivot directly.)
     void ApplyLayout()
     {
-        if (pivot)
-        {
-            pivot.localScale = Vector3.one * modelScale;
-            pivot.localRotation = Quaternion.Euler(0f, m_Yaw, 0f);
-            pivot.localPosition = new Vector3(0f, floorAboveControls, m_Radius * modelScale + gap);
-        }
-        if (titleText) titleText.text = $"Miniature  1:{Mathf.RoundToInt(1f / modelScale)}";
-        if (smallerButton) smallerButton.interactable = modelScale > minScale + 1e-4f;
-        if (biggerButton) biggerButton.interactable = modelScale < maxScale - 1e-4f;
+        if (!pivot) return;
+        pivot.localScale = Vector3.one * modelScale;
+        pivot.localRotation = Quaternion.Euler(0f, m_Yaw, 0f);
+        pivot.localPosition = new Vector3(0f, 0f, m_Radius * modelScale);
     }
 
     // ---------- Building the room copy ----------

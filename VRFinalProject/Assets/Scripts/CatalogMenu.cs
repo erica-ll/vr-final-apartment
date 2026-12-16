@@ -12,7 +12,8 @@ using UnityEngine.UI;
 ///   Paint       : [Floor] [Walls]                  (Back -> Home)
 ///   Floors      : one square swatch per floor material; click changes the floor (Back -> Paint)
 ///   Walls       : one color swatch per paint color; click paints all walls      (Back -> Paint)
-/// Next to it, a quick bar that never changes with the level: [Undo] [Redo] [Show/Hide Miniature].
+/// Next to it, a quick bar that never changes with the level: [Undo] [Redo] [Help & Settings].
+/// (The miniature has no menu button: it lives on the non-dominant hand, see MiniHandDock.)
 /// Close with the X button; reopen with the left controller's menu button (or M in the Editor).
 public class CatalogMenu : MonoBehaviour
 {
@@ -24,8 +25,6 @@ public class CatalogMenu : MonoBehaviour
     [Header("Editing")]
     [Tooltip("Scene's Furniture Editor. Found automatically if left empty.")]
     public FurnitureEditor editor;
-    [Tooltip("Scene's MiniApartment. Found automatically if left empty.")]
-    public MiniApartment miniApartment;
 
     [Header("UI references")]
     public GameObject panel;
@@ -46,7 +45,10 @@ public class CatalogMenu : MonoBehaviour
     [Header("Quick bar (always visible, not part of the levels)")]
     public Button undoButton;
     public Button redoButton;
-    public Button miniatureButton;
+    [UnityEngine.Serialization.FormerlySerializedAs("miniatureButton")]
+    public Button helpButton;
+    [Tooltip("Scene's Help & Settings panel. Found automatically if left empty.")]
+    public HelpMenu helpMenu;
 
     [Header("Menu placement (meters)")]
     public float menuDistance = 0.6f;    // in front of the head
@@ -70,7 +72,7 @@ public class CatalogMenu : MonoBehaviour
         if (closeButton) closeButton.onClick.AddListener(Close);
         if (undoButton) undoButton.onClick.AddListener(() => editor?.Undo());
         if (redoButton) redoButton.onClick.AddListener(() => editor?.Redo());
-        if (miniatureButton) miniatureButton.onClick.AddListener(ToggleMiniature);
+        if (helpButton) helpButton.onClick.AddListener(OpenHelp);
     }
 
     void OnEnable()
@@ -91,7 +93,6 @@ public class CatalogMenu : MonoBehaviour
             m_ToggleAction = null;
         }
         if (editor) editor.History.Changed -= RefreshUndoRedo;
-        if (miniApartment) miniApartment.VisibilityChanged -= OnMiniVisibilityChanged;
         if (floorPainter) floorPainter.Changed -= OnFloorChanged;
         if (wallPainter) wallPainter.Changed -= OnWallChanged;
     }
@@ -101,15 +102,13 @@ public class CatalogMenu : MonoBehaviour
         if (editor == null) editor = FurnitureEditor.Instance;
         if (editor) editor.History.Changed += RefreshUndoRedo;
         else Debug.LogWarning("CatalogMenu: no FurnitureEditor in the scene; spawning and undo are disabled.");
-        if (miniApartment == null) miniApartment = MiniApartment.Instance;
-        if (miniApartment) miniApartment.VisibilityChanged += OnMiniVisibilityChanged;
-        if (miniatureButton) miniatureButton.gameObject.SetActive(miniApartment != null);
+        if (helpMenu == null) helpMenu = FindFirstObjectByType<HelpMenu>(FindObjectsInactive.Include);
+        if (helpButton) helpButton.gameObject.SetActive(helpMenu != null);
         if (floorPainter == null) floorPainter = FloorPainter.Instance;
         if (floorPainter) floorPainter.Changed += OnFloorChanged;
         if (wallPainter == null) wallPainter = WallPainter.Instance;
         if (wallPainter) wallPainter.Changed += OnWallChanged;
         RefreshUndoRedo();
-        OnMiniVisibilityChanged(miniApartment && miniApartment.IsShown);
 
         panel.SetActive(false);
         ShowHome();
@@ -128,6 +127,7 @@ public class CatalogMenu : MonoBehaviour
 
     public void Open()
     {
+        if (helpMenu) helpMenu.Close(); // the two panels would overlap
         PlaceInFrontOfUser();
         panel.SetActive(true);
     }
@@ -278,20 +278,13 @@ public class CatalogMenu : MonoBehaviour
         else ShowHome();
     }
 
-    void ToggleMiniature()
+    /// Help & Settings opens in front of the user; this menu closes so the two don't overlap.
+    void OpenHelp()
     {
-        if (miniApartment == null) return;
-        miniApartment.Toggle();
-        if (miniApartment.IsShown) Close(); // the menu would sit right in front of the model
+        if (helpMenu == null) return;
+        Close();
+        helpMenu.Open();
     }
-
-    void OnMiniVisibilityChanged(bool shown)
-    {
-        var label = miniatureButton ? miniatureButton.GetComponentInChildren<TMP_Text>(true) : null;
-        if (label) label.text = MiniLabel();
-    }
-
-    string MiniLabel() => miniApartment && miniApartment.IsShown ? "Hide\nMiniature" : "Show\nMiniature";
 
     void RefreshUndoRedo()
     {
