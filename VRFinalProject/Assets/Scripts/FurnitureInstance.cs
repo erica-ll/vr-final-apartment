@@ -61,8 +61,15 @@ public class FurnitureInstance : MonoBehaviour
     {
         m_Grab = GetComponent<XRGrabInteractable>();
         m_Home = transform.parent;
-        if (m_Grab) m_Grab.selectFilters.Add(new UnityEngine.XR.Interaction.Toolkit.Filtering.XRSelectFilterDelegate(
-            (_, __) => !FurnitureEditor.Instance || !FurnitureEditor.Instance.IsGrabbing || IsGrabbed));
+        if (m_Grab)
+        {
+            m_Grab.selectFilters.Add(new UnityEngine.XR.Interaction.Toolkit.Filtering.XRSelectFilterDelegate(
+                (interactor, _) => Handedness.MayEditFurniture(interactor) &&
+                                   (!FurnitureEditor.Instance || !FurnitureEditor.Instance.IsGrabbing || IsGrabbed)));
+            // The non-dominant hand holds the miniature: it neither highlights nor grabs furniture
+            m_Grab.hoverFilters.Add(new UnityEngine.XR.Interaction.Toolkit.Filtering.XRHoverFilterDelegate(
+                (interactor, _) => Handedness.MayEditFurniture(interactor)));
+        }
 
         // A duplicate may have copied the original's selection box: remove it, and never count it as furniture mesh
         foreach (var t in GetComponentsInChildren<Transform>(true))

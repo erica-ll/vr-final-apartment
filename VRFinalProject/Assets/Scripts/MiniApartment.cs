@@ -1,20 +1,18 @@
 using System;
-using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
 using UnityEngine.XR.Interaction.Toolkit.Locomotion.Teleportation;
 
-/// A small copy of the apartment that floats in front of the user ("summoned" from the main menu).
-/// The model itself can't be grabbed; it has its own buttons: [Turn L] [Turn R] [-] [+] [Hide].
+/// A small copy of the apartment ("world in miniature"). MiniHandDock (same GameObject) carries it on the
+/// non-dominant hand and handles all its controls (show / hide, set down, carry, turn, resize).
+/// The model itself can't be grabbed; the furniture twins inside it can (dominant hand).
 ///
 /// Hierarchy (built in the scene):
-///   MiniApartment        this script. Placed in front of the user on Show(). Its origin is where the buttons are.
-///     Pivot              rotated (yaw) and scaled (e.g. 0.1 = 1:10). Sits behind the buttons, at the model's center.
+///   MiniApartment        this script. Moved around by MiniHandDock (or placed in front of the user by Show()).
+///     Pivot              rotated (yaw) and scaled (e.g. 0.04 = 1:25), at the model's center.
 ///       Model            shifted so the apartment's center lies on the Pivot.
 ///                        Inside Model, local coordinates == full-scale apartment coordinates (Furniture's space).
 ///         Room           (created at runtime) mesh-only copy of the room: walls etc. + a floor
 ///         MiniFurniture  parent for the miniature twins of the furniture (one per full-scale piece)
-///     Controls           world-space canvas with the buttons; does not turn or scale with the model.
 public class MiniApartment : MonoBehaviour
 {
     public static MiniApartment Instance { get; private set; }
@@ -30,48 +28,44 @@ public class MiniApartment : MonoBehaviour
     public float wallInset = 0.1f;
 
     [Header("Walls")]
-    [Tooltip("Miniature walls are cut down to this height (apartment meters) so you can look inside. 0 = full height.")]
-    public float wallHeight = 1f;
+    [Tooltip("Miniature walls are cut down to this height (apartment meters). 0 = full height (the walls facing the user are hidden instead, see below).")]
+    public float wallHeight = 0f;
+    [Tooltip("Hide the outer walls that face the user, so you can look in; the far walls stay. Updates as the model turns.")]
+    public bool hideFacingWalls = true;
+    [Tooltip("A wall is hidden when its outward side points within this angle (degrees) of the user's direction. "
+           + "55: looking straight at a wall hides just that one; looking toward a corner hides the two walls of that corner.")]
+    [Range(10f, 85f)] public float facingAngle = 55f;
+    [Tooltip("Extra degrees before a hidden wall comes back, so walls don't flicker at the boundary.")]
+    public float facingHysteresis = 5f;
+    [Tooltip("Pieces this close (apartment meters) to the room's outer edge count as outer walls; the rest are never hidden.")]
+    public float outerWallTolerance = 0.3f;
 
     [Header("Structure")]
     public Transform pivot;
     public Transform model;
     public Transform miniFurniture;
-    public GameObject controls;
-    public TMP_Text titleText;
-
-    [Header("Buttons")]
-    public Button turnLeftButton;
-    public Button turnRightButton;
-    public Button smallerButton;
-    public Button biggerButton;
-    public Button hideButton;
 
     [Header("Scale and rotation")]
     public float modelScale = 0.1f;
-    public float minScale = 0.05f;
+    public float minScale = 0.025f;
     public float maxScale = 0.2f;
-    [Tooltip("Each +/- press multiplies / divides the scale by this.")]
-    public float scaleStep = 1.25f;
-    [Tooltip("Degrees per Turn press.")]
-    public float turnStep = 15f;
 
-    [Header("Placement (meters)")]
-    [Tooltip("Horizontal distance from the head to the buttons when summoned.")]
+    [Header("Show() placement (meters)")]
+    [Tooltip("Horizontal distance from the head to the near edge of the model when placed in front of the user.")]
     public float summonDistance = 0.45f;
-    [Tooltip("How far below eye level the buttons are.")]
+    [Tooltip("How far below eye level the model's floor is.")]
     public float summonDrop = 0.7f;
-    [Tooltip("Gap between the buttons and the near edge of the model.")]
-    public float gap = 0.05f;
-    [Tooltip("Height of the model's floor above the buttons.")]
-    public float floorAboveControls = 0.03f;
 
     /// Parent for miniature furniture (local units = apartment meters).
     public Transform FurnitureRoot => miniFurniture;
     public bool IsShown => pivot && pivot.gameObject.activeSelf;
+    /// Height of the model's walls, in apartment meters.
+    public float WallTop => wallHeight > 0f ? wallHeight : m_RoomBounds.max.y;
     /// Center of the room's floor, in apartment coordinates.
     public Vector3 RoomCenter => new Vector3(m_RoomBounds.center.x, 0f, m_RoomBounds.center.z);
     public float Yaw => m_Yaw;
+    /// Half of the room's diagonal, in apartment meters (multiply by modelScale for world meters).
+    public float Radius => m_Radius;
 
     /// Fired after Show / Hide.
     public event Action<bool> VisibilityChanged;
@@ -83,12 +77,6 @@ public class MiniApartment : MonoBehaviour
     void Awake()
     {
         Instance = this;
-        if (turnLeftButton) turnLeftButton.onClick.AddListener(() => Turn(-turnStep));
-        if (turnRightButton) turnRightButton.onClick.AddListener(() => Turn(turnStep));
-        if (smallerButton) smallerButton.onClick.AddListener(() => SetScale(modelScale / scaleStep));
-        if (biggerButton) biggerButton.onClick.AddListener(() => SetScale(modelScale * scaleStep));
-        if (hideButton) hideButton.onClick.AddListener(Hide);
-
         BuildRoom();
         ApplyLayout();
         SetVisible(false);
@@ -142,6 +130,20 @@ public class MiniApartment : MonoBehaviour
 
     public void Hide() => SetVisible(false);
 
+    /// Shows the model where it is (MiniHandDock moves it itself).
+    public void ShowInPlace() => SetVisible(true);
+
+    /// Model center (floor level) in world space.
+    public Vector3 PivotPosition => pivot ? pivot.position : transform.position;
+
+    /// Moves the whole miniature so the model's center (floor level) is at `position`, facing `yaw` degrees.
+    public void PlacePivotAt(Vector3 position, float yaw)
+    {
+        transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+        Vector3 offset = pivot ? pivot.position - transform.position : Vector3.zero;
+        transform.position = position - offset;
+    }
+
     public void Toggle()
     {
         if (IsShown) Hide();
@@ -151,7 +153,6 @@ public class MiniApartment : MonoBehaviour
     void SetVisible(bool on)
     {
         if (pivot) pivot.gameObject.SetActive(on);
-        if (controls) controls.SetActive(on);
         VisibilityChanged?.Invoke(on);
     }
 
@@ -170,6 +171,7 @@ public class MiniApartment : MonoBehaviour
 
     public void Turn(float degrees)
     {
+        if (Mathf.Approximately(degrees, 0f)) return;
         m_Yaw = Mathf.Repeat(m_Yaw + degrees, 360f);
         ApplyLayout();
     }
@@ -180,19 +182,107 @@ public class MiniApartment : MonoBehaviour
         ApplyLayout();
     }
 
-    /// Puts the model behind the buttons. The model's near edge stays at the same distance whatever the
-    /// scale, so it never grows into the user and the buttons never move.
+    /// The Pivot sits ahead of this object's origin by the model's radius, so for Show() the model's near edge
+    /// stays at the same distance from the user whatever the scale. (MiniHandDock places the Pivot directly.)
     void ApplyLayout()
     {
-        if (pivot)
+        if (!pivot) return;
+        pivot.localScale = Vector3.one * modelScale;
+        pivot.localRotation = Quaternion.Euler(0f, m_Yaw, 0f);
+        pivot.localPosition = new Vector3(0f, 0f, m_Radius * modelScale);
+    }
+
+    // ---------- Hiding the walls that face the user ----------
+
+    /// One copied wall piece of an outer wall, with that wall's outward direction (model space: ±X or ±Z).
+    struct OuterWall
+    {
+        public Vector3 normal;
+        public Renderer renderer;
+        public Collider collider;
+    }
+
+    readonly System.Collections.Generic.List<OuterWall> m_OuterWalls = new System.Collections.Generic.List<OuterWall>();
+    // Hidden state per side (+X, -X, +Z, -Z), for the hysteresis
+    readonly bool[] m_SideHidden = new bool[4];
+
+    static readonly Vector3[] k_Sides = { Vector3.right, Vector3.left, Vector3.forward, Vector3.back };
+
+    void LateUpdate()
+    {
+        if (!IsShown || m_OuterWalls.Count == 0) return;
+        var cam = Camera.main;
+        if (!hideFacingWalls || cam == null) { SetSidesHidden(null); return; }
+
+        // Direction from the room's center to the eyes, in the model's (= apartment) space, flattened
+        Vector3 eye = model.InverseTransformPoint(cam.transform.position);
+        Vector3 dir = eye - new Vector3(m_RoomBounds.center.x, 0f, m_RoomBounds.center.z);
+        dir.y = 0f;
+        // Eyes (almost) straight above the room, or inside it: nothing is in the way
+        bool inside = Mathf.Abs(dir.x) < m_RoomBounds.extents.x && Mathf.Abs(dir.z) < m_RoomBounds.extents.z;
+        if (inside || dir.sqrMagnitude < 1e-6f) { SetSidesHidden(null); return; }
+
+        for (int i = 0; i < 4; i++)
         {
-            pivot.localScale = Vector3.one * modelScale;
-            pivot.localRotation = Quaternion.Euler(0f, m_Yaw, 0f);
-            pivot.localPosition = new Vector3(0f, floorAboveControls, m_Radius * modelScale + gap);
+            float angle = Vector3.Angle(k_Sides[i], dir);
+            if (m_SideHidden[i]) { if (angle > facingAngle + facingHysteresis) m_SideHidden[i] = false; }
+            else if (angle < facingAngle) m_SideHidden[i] = true;
         }
-        if (titleText) titleText.text = $"Miniature  1:{Mathf.RoundToInt(1f / modelScale)}";
-        if (smallerButton) smallerButton.interactable = modelScale > minScale + 1e-4f;
-        if (biggerButton) biggerButton.interactable = modelScale < maxScale - 1e-4f;
+        SetSidesHidden(m_SideHidden);
+    }
+
+    /// Applies the hidden state per side (null = show everything). Colliders go too, so the dominant hand's
+    /// ray reaches into the model through a hidden wall.
+    void SetSidesHidden(bool[] hidden)
+    {
+        if (hidden == null) System.Array.Clear(m_SideHidden, 0, 4);
+        foreach (var w in m_OuterWalls)
+        {
+            int side = System.Array.IndexOf(k_Sides, w.normal);
+            bool show = hidden == null || side < 0 || !hidden[side];
+            if (w.renderer && w.renderer.enabled != show) w.renderer.enabled = show;
+            if (w.collider && w.collider.enabled != show) w.collider.enabled = show;
+        }
+    }
+
+    /// Finds the copied pieces that belong to the room's outer walls (thin pieces lying along an edge of the
+    /// room's bounds) and remembers which side each one is on. Interior walls are left alone.
+    void CollectOuterWalls(Transform room)
+    {
+        m_OuterWalls.Clear();
+        foreach (var mf in room.GetComponentsInChildren<MeshFilter>(true))
+        {
+            var r = mf.GetComponent<Renderer>();
+            if (mf.sharedMesh == null || r == null) continue;
+            Bounds b = ModelBounds(mf);
+            Vector3 normal;
+            if (b.size.x <= b.size.z)       // runs along Z: west or east wall
+            {
+                if (Mathf.Abs(b.center.x - m_RoomBounds.min.x) < outerWallTolerance) normal = Vector3.left;
+                else if (Mathf.Abs(b.center.x - m_RoomBounds.max.x) < outerWallTolerance) normal = Vector3.right;
+                else continue;
+            }
+            else                            // runs along X: south or north wall
+            {
+                if (Mathf.Abs(b.center.z - m_RoomBounds.min.z) < outerWallTolerance) normal = Vector3.back;
+                else if (Mathf.Abs(b.center.z - m_RoomBounds.max.z) < outerWallTolerance) normal = Vector3.forward;
+                else continue;
+            }
+            m_OuterWalls.Add(new OuterWall { normal = normal, renderer = r, collider = mf.GetComponent<Collider>() });
+        }
+    }
+
+    /// Bounds of a copied mesh in the model's space (works while the model is hidden, unlike Renderer.bounds).
+    Bounds ModelBounds(MeshFilter mf)
+    {
+        Bounds mb = mf.sharedMesh.bounds;
+        var b = new Bounds(model.InverseTransformPoint(mf.transform.TransformPoint(mb.center)), Vector3.zero);
+        for (int i = 0; i < 8; i++)
+        {
+            var c = mb.center + Vector3.Scale(mb.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+            b.Encapsulate(model.InverseTransformPoint(mf.transform.TransformPoint(c)));
+        }
+        return b;
     }
 
     // ---------- Building the room copy ----------
@@ -232,6 +322,7 @@ public class MiniApartment : MonoBehaviour
                 m_RoomBounds.max.x - wallInset, m_RoomBounds.max.z - wallInset);
 
         if (wallHeight > 0f) CutWalls(room, wallHeight);
+        CollectOuterWalls(room);
         if (floorSource) BuildFloor(room);
         BuildRayBlocker(room);
 
