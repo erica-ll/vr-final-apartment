@@ -63,15 +63,19 @@ public static class LampLightingValidation
                 full = editor.Spawn(item);
                 lamp = full.GetComponent<FloorLampLighting>();
                 Check(lamp && lamp.Source && lamp.Source.enabled, "Catalog lamp emits real light");
-                Check(lamp.GetComponentsInChildren<Light>(true).Length == 1, "One light per full lamp");
+                Check(lamp.Source.type == LightType.Spot && lamp.ReadingSource.type == LightType.Spot, "Both heads use spot beams");
+                Check(Vector3.Dot(lamp.Source.transform.forward, full.transform.up) > .99f, "Upper head aims upward");
+                Check(Vector3.Dot(lamp.ReadingSource.transform.forward, full.transform.up) < -.6f, "Reading head aims downward");
+                Check(lamp.Source.innerSpotAngle < lamp.Source.spotAngle / 2 && lamp.ReadingSource.innerSpotAngle < lamp.ReadingSource.spotAngle / 2, "Both beams have broad soft transitions");
+                Check(lamp.GetComponentsInChildren<Light>(true).Length == 2, "Two directed lights per full lamp");
                 return; // let the actual toolbar LateUpdate show its controls
             }
             if (stage == 2)
             {
                 Click("Lamp Power");
-                Check(!lamp.IsOn && !lamp.Source.enabled, "Toolbar switches light off");
+                Check(!lamp.IsOn && !lamp.Source.enabled && !lamp.ReadingSource.enabled, "Toolbar switches both lights off");
                 Click("Lamp Power");
-                Check(lamp.IsOn && lamp.Source.enabled, "Toolbar switches light on");
+                Check(lamp.IsOn && lamp.Source.enabled && lamp.ReadingSource.enabled, "Toolbar switches both lights on");
                 Click("Lamp - 10%");
                 Check(Mathf.Abs(lamp.Brightness - .6f) < .001f, "Toolbar dims 10 percent");
                 editor.Undo();
@@ -92,21 +96,21 @@ public static class LampLightingValidation
                 Check(Mathf.Abs(lamp.Brightness - .7f) < .001f, "Miniature toolbar adjusts full lamp");
                 var miniLamp = full.Twin.GetComponent<FloorLampLighting>();
                 miniLamp.RefreshLight();
-                Check(miniLamp.gameObject.activeInHierarchy && miniLamp.Source && !miniLamp.Source.enabled, "Miniature emits no extra light");
+                Check(miniLamp.gameObject.activeInHierarchy && miniLamp.Source && !miniLamp.Source.enabled && miniLamp.ReadingSource && !miniLamp.ReadingSource.enabled, "Miniature emits no extra light");
                 editor.DuplicateSelected();
                 var copy = editor.Selected.GetComponent<FloorLampLighting>();
-                Check(copy != lamp && copy.Source != lamp.Source, "Duplicate owns independent light");
+                Check(copy != lamp && copy.Source != lamp.Source && copy.ReadingSource != lamp.ReadingSource, "Duplicate owns independent light");
                 copy.SetState(false, .2f);
                 Check(lamp.IsOn && Mathf.Abs(lamp.Brightness - .7f) < .001f, "Duplicate state is independent");
                 editor.Select(full);
                 editor.DeleteSelected();
-                Check(!lamp.gameObject.activeInHierarchy && !lamp.Source.enabled, "Deleting lamp extinguishes light");
+                Check(!lamp.gameObject.activeInHierarchy && !lamp.Source.enabled && !lamp.ReadingSource.enabled, "Deleting lamp extinguishes both lights");
                 editor.Undo();
-                Check(lamp.gameObject.activeInHierarchy && lamp.Source.enabled, "Undo deletion restores light");
+                Check(lamp.gameObject.activeInHierarchy && lamp.Source.enabled && lamp.ReadingSource.enabled, "Undo deletion restores both lights");
                 lamp.SetState(true, 5);
                 Check(lamp.Brightness == 1, "Brightness upper bound");
                 lamp.SetState(true, -1);
-                Check(lamp.Brightness == 0 && !lamp.Source.enabled, "Zero brightness extinguishes light");
+                Check(lamp.Brightness == 0 && !lamp.Source.enabled && !lamp.ReadingSource.enabled, "Zero brightness extinguishes both lights");
                 lamp.SetState(true, .7f);
                 editor.Select(full);
                 CaptureControls();
@@ -162,41 +166,80 @@ public static class LampLightingValidation
         foreach (var light in UnityEngine.Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
             light.enabled = false;
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-        RenderSettings.ambientLight = Color.black;
-        RenderSettings.ambientIntensity = 0;
-        full.transform.position = new Vector3(1000, 0, 0);
-        var ground = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        ground.transform.position = new Vector3(1000, -.1f, 0);
-        ground.transform.localScale = new Vector3(8, .2f, 8);
+        RenderSettings.ambientLight = new Color(.04f, .04f, .04f);
+        var ambient = new UnityEngine.Rendering.SphericalHarmonicsL2();
+        ambient.AddAmbientLight(new Color(.04f, .04f, .04f));
+        RenderSettings.ambientProbe = ambient;
+        RenderSettings.reflectionIntensity = 0;
+        full.transform.SetPositionAndRotation(new Vector3(1000, 0, 0), Quaternion.identity);
         var material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
-        material.color = new Color(.7f, .7f, .7f);
-        ground.GetComponent<Renderer>().sharedMaterial = material;
+        material.color = new Color(.75f, .75f, .75f);
+        material.SetFloat("_Smoothness", .15f);
+        MakeSurface("Test Floor", new Vector3(1000, -.05f, -1.1f), new Vector3(6, .1f, 3.8f), material);
+        MakeSurface("Test Wall", new Vector3(1000, 1.3f, .8f), new Vector3(6, 2.6f, .08f), material);
+        MakeSurface("Test Ceiling", new Vector3(1000, 2.65f, -1.1f), new Vector3(6, .1f, 3.8f), material);
         var camera = new GameObject("LightingValidationCamera").AddComponent<Camera>();
-        camera.transform.position = new Vector3(1003, 2.4f, -4);
-        camera.transform.LookAt(new Vector3(1000, .8f, 0));
+        camera.transform.position = new Vector3(1002.6f, 1.9f, -4);
+        camera.transform.LookAt(new Vector3(999.7f, 1.25f, 0));
+        camera.fieldOfView = 50;
         camera.clearFlags = CameraClearFlags.SolidColor;
-        camera.backgroundColor = Color.black;
-        var rt = new RenderTexture(640, 640, 24);
+        camera.backgroundColor = new Color(.015f,.018f,.02f);
+        var rt = new RenderTexture(1000, 800, 24);
         camera.targetTexture = rt;
-        double[] sums = new double[2];
-        for (int i = 0; i < 2; i++)
+        // Reproduce the previous point-light setup for an equal-camera comparison.
+        var legacy = new GameObject("PreviousPointLight").AddComponent<Light>();
+        legacy.transform.position = new Vector3(1000,1.68f,0);
+        legacy.type = LightType.Point;
+        legacy.range = 5;
+        legacy.intensity = 3 * .7f;
+        legacy.color = new Color(1,.82f,.62f);
+        legacy.shadows = LightShadows.None;
+        double[] sums = new double[4];
+        string[] names = { "off", "previous-point", "soft-dim", "soft-on" };
+        for (int i = 0; i < 4; i++)
         {
-            lamp.SetState(i == 1, .7f);
+            lamp.SetState(i >= 2, i == 2 ? .2f : .7f);
+            legacy.enabled = i == 1;
             camera.Render();
             var previous = RenderTexture.active;
             RenderTexture.active = rt;
-            var image = new Texture2D(640, 640, TextureFormat.RGB24, false);
-            image.ReadPixels(new Rect(0, 0, 640, 640), 0, 0);
-            image.Apply();
+            var image = new Texture2D(1000,800,TextureFormat.RGB24,false);
+            image.ReadPixels(new Rect(0,0,1000,800),0,0); image.Apply();
             foreach (var pixel in image.GetPixels32()) sums[i] += pixel.r + pixel.g + pixel.b;
-            File.WriteAllBytes(Path.Combine(Path.GetTempPath(), "lamp-" + (i == 1 ? "on" : "off") + ".png"), image.EncodeToPNG());
+            var path = Path.Combine(Path.GetTempPath(), "lamp-" + names[i] + ".png");
+            File.WriteAllBytes(path,image.EncodeToPNG());
+            Debug.Log("LAMP RENDER: " + path);
+            if (i == 3)
+            {
+                float center = FloorLuminance(image,camera,0);
+                float feather = FloorLuminance(image,camera,-.85f);
+                float outside = FloorLuminance(image,camera,-1.6f);
+                Debug.Log($"LAMP POOL GRADIENT: center={center}, feather={feather}, outside={outside}");
+                Check(center > feather + .02f && feather > outside + .005f, "Reading pool visibly fades from center through soft edge to unlit floor");
+            }
             RenderTexture.active = previous;
             UnityEngine.Object.Destroy(image);
         }
-        Check(sums[1] > sums[0] + 10000, "Real URP rendering gets brighter when light turns on: " + sums[0] + " -> " + sums[1]);
+        Check(sums[3] > sums[2] + 10000 && sums[2] > sums[0] + 10000,
+            "Rendered off, dim and bright states have increasing illumination");
         camera.targetTexture = null;
-        rt.Release();
-        UnityEngine.Object.Destroy(rt);
+        rt.Release(); UnityEngine.Object.Destroy(rt);
+    }
+
+    static void MakeSurface(string name, Vector3 position, Vector3 scale, Material material)
+    {
+        var surface = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        surface.name = name;
+        surface.transform.position = position;
+        surface.transform.localScale = scale;
+        surface.GetComponent<Renderer>().sharedMaterial = material;
+    }
+
+    static float FloorLuminance(Texture2D image, Camera camera, float z)
+    {
+        var point = camera.WorldToScreenPoint(new Vector3(998.7415f, .001f, z));
+        return image.GetPixel(Mathf.Clamp(Mathf.RoundToInt(point.x),0,image.width-1),
+            Mathf.Clamp(Mathf.RoundToInt(point.y),0,image.height-1)).grayscale;
     }
 
     static void Finish(int code)
