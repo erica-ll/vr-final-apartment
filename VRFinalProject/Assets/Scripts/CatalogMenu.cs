@@ -9,7 +9,8 @@ using UnityEngine.UI;
 /// Main menu: a horizontal panel shown below the user's view.
 ///   Home        : [+ Add Furniture] [Paint]
 ///   Categories  : one tile per category            (Back -> Home)
-///   Items       : one tile per item; click spawns it (Back -> Categories)
+///   Items       : one tile per item; click spawns it (Back -> Categories). Items with a subcategory are
+///                 collected into one tile per subcategory (e.g. Sofa > Sofas / Armchairs), which opens its own page.
 ///   Paint       : [Floor] [Walls]                  (Back -> Home)
 ///   Floors      : one square swatch per floor material; click changes the floor (Back -> Paint)
 ///   Walls       : one color swatch per paint color; click paints all walls      (Back -> Paint)
@@ -43,6 +44,9 @@ public class CatalogMenu : MonoBehaviour
     public Button backButton;
     public Button closeButton;
     public ScrollRect scrollRect;
+    [Tooltip("Largest font size of a furniture tile's name. Long names shrink (down to the minimum) and wrap onto two lines.")]
+    public float tileLabelSize = 18f;
+    public float tileLabelMinSize = 12f;
 
     [Tooltip("Scene's FloorPainter (on the Floor). Found automatically if left empty.")]
     public FloorPainter floorPainter;
@@ -267,17 +271,44 @@ public class CatalogMenu : MonoBehaviour
     public void ShowCategory(string category)
     {
         m_Level = Level.Items;
-        SetPath(HomeCrumb, AddFurnitureCrumb, (Pretty(category), () => ShowCategory(category)));
+        SetPath(HomeCrumb, AddFurnitureCrumb, CategoryCrumb(category));
         ClearTiles();
 
+        // Subcategories first (in catalog order), one tile each; then the items that have none
+        var subs = new List<string>();
         foreach (var item in items)
         {
-            if (item == null || item.category != category) continue;
-            var it = item;
-            string label = string.IsNullOrEmpty(it.displayName) ? it.id : it.displayName;
-            AddTile(label, it.icon, () => editor?.Spawn(it));
+            if (item == null || item.category != category || string.IsNullOrEmpty(item.subcategory)) continue;
+            if (subs.Contains(item.subcategory)) continue;
+            subs.Add(item.subcategory);
+            string sub = item.subcategory;
+            int count = items.FindAll(i => i != null && i.category == category && i.subcategory == sub).Count;
+            AddTile($"{sub} ({count})", item.icon, () => ShowSubcategory(category, sub));
         }
+        foreach (var item in items)
+            if (item != null && item.category == category && string.IsNullOrEmpty(item.subcategory))
+                AddItemTile(item);
         ResetScroll();
+    }
+
+    public void ShowSubcategory(string category, string subcategory)
+    {
+        m_Level = Level.Items;
+        SetPath(HomeCrumb, AddFurnitureCrumb, CategoryCrumb(category),
+                (subcategory, () => ShowSubcategory(category, subcategory)));
+        ClearTiles();
+        foreach (var item in items)
+            if (item != null && item.category == category && item.subcategory == subcategory)
+                AddItemTile(item);
+        ResetScroll();
+    }
+
+    (string label, Action open) CategoryCrumb(string category) => (Pretty(category), () => ShowCategory(category));
+
+    void AddItemTile(FurnitureItem item)
+    {
+        string label = string.IsNullOrEmpty(item.displayName) ? item.id : item.displayName;
+        AddTile(label, item.icon, () => editor?.Spawn(item));
     }
 
     /// Up one level: the page before the current one in the path.
@@ -499,6 +530,20 @@ public class CatalogMenu : MonoBehaviour
                 rt.offsetMax = new Vector2(-10f, -10f);
                 text.fontSize = 28f;
                 text.textWrappingMode = TextWrappingModes.Normal;
+            }
+            else
+            {
+                // Name under the picture: up to two lines, shrinking so the whole name stays readable
+                var rt = text.rectTransform;
+                rt.anchoredPosition = new Vector2(rt.anchoredPosition.x, 4f);
+                rt.sizeDelta = new Vector2(rt.sizeDelta.x, 46f);
+                text.textWrappingMode = TextWrappingModes.Normal;
+                text.enableAutoSizing = true;
+                text.fontSizeMax = tileLabelSize;
+                text.fontSizeMin = tileLabelMinSize;
+                text.fontSize = tileLabelSize;
+                text.lineSpacing = -8f;
+                text.overflowMode = TextOverflowModes.Ellipsis;
             }
         }
 

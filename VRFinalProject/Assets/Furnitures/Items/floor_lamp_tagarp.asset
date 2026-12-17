@@ -15,5 +15,8 @@ MonoBehaviour:
   id: floor_lamp_tagarp
   displayName: Tagarp Floor Lamp
   category: floor_lamp
+  subcategory: 
   prefab: {fileID: 6082754934792231410, guid: 69ef3ad322504cb4869eff1ddc4e71b2, type: 3}
   icon: {fileID: 21300000, guid: 011a582f8156140528d24bce97a46b34, type: 3}
+  hasSurface: 0
+  placeOnSurfaces: 0

@@ -1,10 +1,12 @@
 using TMPro;
+using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.UI;
 
 /// "Help & Settings" panel, opened from the menu's quick bar. Appears in front of the user and stays there.
 ///   left column   all controller controls (written for the current dominant hand)
-///   right column  how to make furniture groups, and the dominant-hand setting
+///   right column  how to make furniture groups, the dominant-hand setting, and the current eye height
+///                 (live, so it's easy to check in the headset whether the viewing height matches the real one)
 /// Texts are filled in from code so they always match the current hand setting.
 public class HelpMenu : MonoBehaviour
 {
@@ -16,6 +18,8 @@ public class HelpMenu : MonoBehaviour
     public Button handButton;
     public TMP_Text handHint;
     public Button closeButton;
+    [Tooltip("Scene's XR Origin, for the eye-height readout. Found automatically if left empty.")]
+    public XROrigin xrOrigin;
 
     [Header("Placement (meters)")]
     [Tooltip("Distance in front of the head.")]
@@ -25,8 +29,12 @@ public class HelpMenu : MonoBehaviour
 
     public bool IsOpen => panel && panel.activeSelf;
 
+    string m_HandLine = "";
+    float m_NextHeightUpdate;
+
     void Awake()
     {
+        if (xrOrigin == null) xrOrigin = FindFirstObjectByType<XROrigin>();
         if (closeButton) closeButton.onClick.AddListener(Close);
         if (handButton) handButton.onClick.AddListener(() => Handedness.RightHanded = !Handedness.RightHanded);
         Handedness.Changed += Refresh;
@@ -41,6 +49,32 @@ public class HelpMenu : MonoBehaviour
         Refresh();
         PlaceInFrontOfUser();
         if (panel) panel.SetActive(true);
+    }
+
+    void Update()
+    {
+        if (!IsOpen || Time.unscaledTime < m_NextHeightUpdate) return;
+        m_NextHeightUpdate = Time.unscaledTime + 0.25f;
+        UpdateHint();
+    }
+
+    /// Hand hint + live eye height (camera height above the XR Origin, i.e. above the floor in Floor mode).
+    void UpdateHint()
+    {
+        if (handHint == null) return;
+        string height = "";
+        if (xrOrigin)
+        {
+            float h = xrOrigin.CameraInOriginSpaceHeight;
+            string mode = xrOrigin.CurrentTrackingOriginMode switch
+            {
+                UnityEngine.XR.TrackingOriginModeFlags.Floor => "measured from the floor",
+                UnityEngine.XR.TrackingOriginModeFlags.Device => "device tracking: not your real height",
+                _ => "tracking mode unknown",
+            };
+            height = $"\n<b>Eye height: {h:0.00} m</b>  <size=85%><i>({mode})</i></size>";
+        }
+        handHint.text = m_HandLine + height;
     }
 
     public void Close()
@@ -109,6 +143,7 @@ public class HelpMenu : MonoBehaviour
 
         var label = handButton ? handButton.GetComponentInChildren<TMP_Text>(true) : null;
         if (label) label.text = $"Dominant hand: {dom}";
-        if (handHint) handHint.text = $"{dom} hand edits furniture, {off.ToLower()} hand holds the miniature.";
+        m_HandLine = $"{dom} hand edits furniture, {off.ToLower()} hand holds the miniature.";
+        UpdateHint();
     }
 }

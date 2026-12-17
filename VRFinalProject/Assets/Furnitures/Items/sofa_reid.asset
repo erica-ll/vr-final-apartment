@@ -15,5 +15,8 @@ MonoBehaviour:
   id: sofa_reid
   displayName: Reid Sofa
   category: sofa
+  subcategory: Sofas
   prefab: {fileID: 1529670299116090666, guid: 4f966ec716e447fbadb3e3ce64897ccf, type: 3}
   icon: {fileID: 21300000, guid: 686903271b9e548498d398c3d14be744, type: 3}
+  hasSurface: 0
+  placeOnSurfaces: 0
