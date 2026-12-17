@@ -10,6 +10,8 @@ public class FloorLampLighting : MonoBehaviour
     [SerializeField] Color lightColor = new Color(1f, 0.82f, 0.62f);
 
     [Header("Upper bowl: broad upward wash")]
+    [Tooltip("Off for lamps with a single downward bulb (e.g. a spot lamp).")]
+    [SerializeField] bool upperLight = true;
     [SerializeField] Vector3 bulbPosition = new Vector3(0.0852f, 1.748f, 0);
     [SerializeField, Min(0)] float maximumIntensity = 6f;
     [SerializeField, Min(0.1f)] float lightRange = 4.5f;
@@ -85,7 +87,7 @@ public class FloorLampLighting : MonoBehaviour
         var instance = GetComponent<FurnitureInstance>();
         bool mini = instance && instance.IsMini;
         bool emit = isActiveAndEnabled && !mini && isOn && brightness > 0;
-        UpdateBeam(bulb, emit, maximumIntensity, lightRange, upperInnerAngle, upperOuterAngle);
+        UpdateBeam(bulb, emit && upperLight, maximumIntensity, lightRange, upperInnerAngle, upperOuterAngle);
         UpdateBeam(readingBulb, emit, maximumIntensity * readingIntensityRatio,
             readingRange, readingInnerAngle, readingOuterAngle);
     }

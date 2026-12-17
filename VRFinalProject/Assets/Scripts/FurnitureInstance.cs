@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.XR.Interaction.Toolkit;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
@@ -42,6 +43,10 @@ public class FurnitureInstance : MonoBehaviour
 
     XRGrabInteractable m_Grab;
 
+    static readonly List<FurnitureInstance> s_Active = new List<FurnitureInstance>();
+    /// Every active piece (full-scale and miniature), e.g. to find surfaces to stand on.
+    public static IReadOnlyList<FurnitureInstance> Active => s_Active;
+
     // Furniture meshes without the selection box. Lazy, because a hidden miniature twin can be
     // highlighted before its Awake has run.
     Renderer[] Renderers => m_Renderers ??= System.Array.FindAll(GetComponentsInChildren<Renderer>(true), r => !IsOutlinePart(r));
@@ -79,6 +84,7 @@ public class FurnitureInstance : MonoBehaviour
 
     void OnEnable()
     {
+        s_Active.Add(this);
         if (!IsMini && Twin) Twin.gameObject.SetActive(true); // shown again by undo / redo
         if (m_Grab == null) return;
         m_Grab.selectEntered.AddListener(OnGrabbed);
@@ -87,6 +93,7 @@ public class FurnitureInstance : MonoBehaviour
 
     void OnDisable()
     {
+        s_Active.Remove(this);
         if (m_Grab != null)
         {
             m_Grab.selectEntered.RemoveListener(OnGrabbed);
@@ -184,6 +191,35 @@ public class FurnitureInstance : MonoBehaviour
             else b.Encapsulate(r.bounds);
         }
         return b;
+    }
+
+    // ---------- Surfaces (e.g. a TV on a TV stand) ----------
+
+    BoxCollider m_Box;
+
+    /// For a piece whose item has a surface: true if the point (x/z, in this piece's apartment coordinates)
+    /// is above its top, with topY = height of the top in apartment coordinates.
+    /// The footprint comes from the Box Collider (it turns with the piece); the height from the meshes,
+    /// because the collider may be a little taller than the model.
+    public bool TryGetSurfaceAt(Vector3 apartmentPoint, out float topY)
+    {
+        topY = 0f;
+        if (item == null || !item.hasSurface) return false;
+        var home = HomeSpace;
+        Vector3 world = home ? home.TransformPoint(apartmentPoint) : apartmentPoint;
+        Bounds b = GetBounds();
+        if (!m_Box) m_Box = GetComponentInChildren<BoxCollider>(true);
+        if (m_Box)
+        {
+            Vector3 p = m_Box.transform.InverseTransformPoint(world) - m_Box.center;
+            Vector3 e = m_Box.size * 0.5f;
+            if (Mathf.Abs(p.x) > e.x || Mathf.Abs(p.z) > e.z) return false;
+        }
+        else if (world.x < b.min.x || world.x > b.max.x || world.z < b.min.z || world.z > b.max.z) return false;
+
+        Vector3 top = new Vector3(world.x, b.max.y, world.z);
+        topY = home ? home.InverseTransformPoint(top).y : top.y;
+        return true;
     }
 
     // ---------- Selection outline ----------

@@ -28,6 +28,22 @@ PrefabInstance:
       propertyPath: m_Name
       value: Sofa_1
       objectReference: {fileID: 0}
+    - target: {fileID: 2952103377403477046, guid: 73b8db2019487674a8d9d014cbaaae90, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.00000013767878
+      objectReference: {fileID: 0}
+    - target: {fileID: 2952103377403477046, guid: 73b8db2019487674a8d9d014cbaaae90, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0.00000013767877
+      objectReference: {fileID: 0}
+    - target: {fileID: 2952103377403477046, guid: 73b8db2019487674a8d9d014cbaaae90, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.7071068
+      objectReference: {fileID: 0}
+    - target: {fileID: 2952103377403477046, guid: 73b8db2019487674a8d9d014cbaaae90, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0.70710677
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -230,8 +246,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 4.823826, y: 1.9549803, z: 2.349172}
-  m_Center: {x: -0.024032593, y: 0.965215, z: 0.018799782}
+  m_Size: {x: 4.82383, y: 1.95498, z: 2.34917}
+  m_Center: {x: 4.02793e-07, y: 0.97749, z: 0.0302257}
 --- !u!114 &5965785155600472584
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -244,6 +260,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 773decc4124574e33a2c30a6abadc01b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FloorPlacementTransformer
+  m_PermittedDisplacementAxes: -1
+  m_ConstrainedAxisDisplacementMode: 1
+  m_TwoHandedRotationMode: 1
+  m_AllowOneHandedScaling: 1
+  m_AllowTwoHandedScaling: 0
+  m_OneHandedScaleSpeed: 0.5
+  m_ThresholdMoveRatioForScale: 0.05
+  m_ClampScaling: 1
+  m_MinimumScaleRatio: 0.25
+  m_MaximumScaleRatio: 2
+  m_ScaleMultiplier: 0.25
+  spaceOverride: {fileID: 0}
   floorHeight: 0
   useGrid: 1
   gridSize: 0.25

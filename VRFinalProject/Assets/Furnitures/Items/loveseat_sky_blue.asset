@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e14a9bcca2100404faf52903da1c19d1, type: 3}
+  m_Name: loveseat_sky_blue
+  m_EditorClassIdentifier: Assembly-CSharp::FurnitureItem
+  id: loveseat_sky_blue
+  displayName: Sky Blue Curved Loveseat
+  category: sofa
+  subcategory: Armchairs
+  prefab: {fileID: 5274508180385733288, guid: be0899a9743b4d88ab536d149fa12cae, type: 3}
+  icon: {fileID: 21300000, guid: 035be21eecdaa47d19b9c5ad56f37610, type: 3}
+  hasSurface: 0
+  placeOnSurfaces: 0

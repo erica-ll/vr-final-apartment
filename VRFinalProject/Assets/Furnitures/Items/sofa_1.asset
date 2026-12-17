@@ -13,7 +13,10 @@ MonoBehaviour:
   m_Name: sofa_1
   m_EditorClassIdentifier: Assembly-CSharp::FurnitureItem
   id: sofa_1
-  displayName: White Sofa
+  displayName: Linen Two-Seat Sofa
   category: sofa
+  subcategory: Sofas
   prefab: {fileID: 6180778317004944714, guid: 9af5147a49eb467aa366540d26c75b0d, type: 3}
-  icon: {fileID: 21300000, guid: 90bbd1628932642f289891b45ec95399, type: 3}
+  icon: {fileID: 21300000, guid: 3318802c0a0614af39490680c270e14f, type: 3}
+  hasSurface: 0
+  placeOnSurfaces: 0

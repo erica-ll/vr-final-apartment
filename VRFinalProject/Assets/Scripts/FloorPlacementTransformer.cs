@@ -5,6 +5,8 @@ using UnityEngine.XR.Interaction.Toolkit.Transformers;
 
 /// Keeps grabbed furniture standing on the floor: it can only slide along the floor and turn around the vertical axis.
 /// Optionally snaps position to a grid and rotation to fixed angle steps.
+/// Pieces whose item has "Place On Surfaces" (a TV) stand on the top of a "Has Surface" piece (a TV stand)
+/// when held over it, instead of on the floor.
 ///
 /// All rules are applied in the local coordinates of a "space" (by default the furniture's parent:
 /// "Furniture" at full scale, "MiniFurniture" in the miniature). In that space, units are apartment meters,
@@ -114,7 +116,7 @@ public class FloorPlacementTransformer : XRGeneralGrabTransformer
             localPos.z = Mathf.Round(localPos.z / gridSize) * gridSize;
         }
         if (FloorArea is Rect area) localPos = KeepInside(localPos, yaw, area);
-        localPos.y = floorHeight + m_PivotAboveBottom;
+        localPos.y = StandingHeight(localPos, space) + m_PivotAboveBottom;
 
         // Space-local -> world
         pose.position = space ? space.TransformPoint(localPos) : localPos;
@@ -122,6 +124,23 @@ public class FloorPlacementTransformer : XRGeneralGrabTransformer
     }
 
     // ---------- Helpers ----------
+
+    FurnitureInstance m_Instance;
+
+    /// The floor, or for pieces that may stand on others (a TV) the highest surface under the pivot (a TV stand),
+    /// in space-local units.
+    float StandingHeight(Vector3 localPos, Transform space)
+    {
+        float height = floorHeight;
+        if (!m_Instance) m_Instance = GetComponent<FurnitureInstance>();
+        if (!m_Instance || !m_Instance.item || !m_Instance.item.placeOnSurfaces) return height;
+        foreach (var other in FurnitureInstance.Active)
+        {
+            if (other == m_Instance || other.HomeSpace != space) continue; // same space: full-scale with full-scale, mini with mini
+            if (other.TryGetSurfaceAt(localPos, out float top) && top > height) height = top;
+        }
+        return height;
+    }
 
     /// Moves the pivot so the object's (rotated) footprint stays inside the area.
     Vector3 KeepInside(Vector3 p, float yaw, Rect area)

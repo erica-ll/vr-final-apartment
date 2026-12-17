@@ -61,7 +61,9 @@ public class FurnitureGrouping : MonoBehaviour
     }
     public void BeginMove(FurnitureInstance view)
     {
-        moving = Members(view);
+        // The group, plus whatever stands on top of its pieces (a TV on a TV stand) so it moves along
+        var members = Members(view);
+        moving = members.Concat(Riders(members)).Distinct().ToArray();
         if (moving.Length < 2) { moving = null; return; }
         driver = view;
         before = moving.Select(f => f.ApartmentPose).ToArray();
@@ -110,6 +112,20 @@ public class FurnitureGrouping : MonoBehaviour
                 Mathf.Clamp(0,area.yMin-bounds.min.z,area.yMax-bounds.max.z));
             for (int i=0; i<poses.Length; i++) poses[i].position += offset;
             Apply(moving,poses);
+        }
+    }
+    /// Full-scale pieces standing on one of the given pieces' surface (bottom within 3 cm of the top).
+    static IEnumerable<FurnitureInstance> Riders(FurnitureInstance[] bases)
+    {
+        foreach (var s in bases)
+        {
+            if (!s || !s.item || !s.item.hasSurface) continue;
+            foreach (var r in FurnitureInstance.Active)
+            {
+                if (r == s || r.IsMini || !r.item || !r.item.placeOnSurfaces || r.HomeSpace != s.HomeSpace) continue;
+                if (s.TryGetSurfaceAt(r.ApartmentPose.position, out float top) && Mathf.Abs(BoundsInRoom(r).min.y - top) < 0.03f)
+                    yield return r;
+            }
         }
     }
     static Bounds BoundsInRoom(FurnitureInstance f)

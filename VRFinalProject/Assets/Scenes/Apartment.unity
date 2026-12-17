@@ -12225,6 +12225,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 9059786329452581396, guid: 77e7c27b2c5525e4aa8cc9f99d654486, type: 3}
+      propertyPath: m_RequestedTrackingOriginMode
+      value: 2
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -19882,11 +19886,29 @@ MonoBehaviour:
   items:
   - {fileID: 11400000, guid: 8ad50dd27fb3d4fe3aa4ee11053be660, type: 2}
   - {fileID: 11400000, guid: 92305789120b4d41b7500b360a225302, type: 2}
+  - {fileID: 11400000, guid: 68beb4ad158146bcab810203b5c298a0, type: 2}
+  - {fileID: 11400000, guid: e0698c97c73a4feba9d1bc95a70cc075, type: 2}
+  - {fileID: 11400000, guid: 157900d5d4194181848fc7ce1ebf43f8, type: 2}
+  - {fileID: 11400000, guid: e59cc4b779fa4062bb7baaa97d794e0d, type: 2}
+  - {fileID: 11400000, guid: ebcf1eb66d9043ee8c6819ec2458fbaa, type: 2}
+  - {fileID: 11400000, guid: fc8aa8cdf15d4850afb147c26d579d2a, type: 2}
+  - {fileID: 11400000, guid: 18e05fbcf6c940fcb1dfabe73616f315, type: 2}
+  - {fileID: 11400000, guid: a4adb1e37ffd48c3846ddfb2ae83defc, type: 2}
   - {fileID: 11400000, guid: 51edf9f7c8a02469c8531578536384f1, type: 2}
-  - {fileID: 11400000, guid: 5ae6020b839447db99a36378335e30bd, type: 2}
-  - {fileID: 11400000, guid: 1d86004c747c4198aecfa706d64143e8, type: 2}
+  - {fileID: 11400000, guid: 89fd8e90032448979ffbea456e320ef9, type: 2}
+  - {fileID: 11400000, guid: fccafc3cd4c649899bf0988ac09508e9, type: 2}
+  - {fileID: 11400000, guid: ca05dae8dcf245938d09b076d2433879, type: 2}
+  - {fileID: 11400000, guid: e6b47c9a6f7d46e08c4900fbc37c8fc7, type: 2}
+  - {fileID: 11400000, guid: 0a5981bb8f3144a8aa91b073530d5338, type: 2}
   - {fileID: 11400000, guid: 0ada32e8c0f54bc1b100c11b7643bde3, type: 2}
+  - {fileID: 11400000, guid: 52a6e226ea854e2896eb0f5b5aef4bf0, type: 2}
+  - {fileID: 11400000, guid: 247b5a2e906b498eba6f2cc47e44088f, type: 2}
+  - {fileID: 11400000, guid: aae8290b6dd248468a6cdc1ccf7fb68b, type: 2}
+  - {fileID: 11400000, guid: 64c05620ed444411841b011f3b2667c4, type: 2}
   - {fileID: 11400000, guid: 34d1ea82383748afa074fbbac620011e, type: 2}
+  - {fileID: 11400000, guid: cdd2c3d3cc9744868ca4e3918d2828e2, type: 2}
+  - {fileID: 11400000, guid: 4b5867f358a4460ea5e2dd3aa2117648, type: 2}
+  - {fileID: 11400000, guid: 11ca9809e0eb4493a941dabf1918e769, type: 2}
   editor: {fileID: 1107437149}
   panel: {fileID: 1729657953}
   content: {fileID: 1549962694}
@@ -19899,6 +19921,8 @@ MonoBehaviour:
   backButton: {fileID: 2145935938}
   closeButton: {fileID: 1414960901}
   scrollRect: {fileID: 2082893893}
+  tileLabelSize: 18
+  tileLabelMinSize: 12
   floorPainter: {fileID: 0}
   wallPainter: {fileID: 0}
   currentSwatchColor: {r: 0.35, g: 0.75, b: 1, a: 1}
@@ -23421,6 +23445,7 @@ MonoBehaviour:
   handButton: {fileID: 2107000049}
   handHint: {fileID: 2107000057}
   closeButton: {fileID: 2107000020}
+  xrOrigin: {fileID: 0}
   distance: 0.9
   drop: 0.1
 --- !u!222 &2107380174

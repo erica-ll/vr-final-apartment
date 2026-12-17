@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e14a9bcca2100404faf52903da1c19d1, type: 3}
+  m_Name: sofa_tan_victorian
+  m_EditorClassIdentifier: Assembly-CSharp::FurnitureItem
+  id: sofa_tan_victorian
+  displayName: Tan Victorian Sofa
+  category: sofa
+  subcategory: Sofas
+  prefab: {fileID: 8339477153067254579, guid: c39b22b601ab44e2aa4cbe1df475c5f3, type: 3}
+  icon: {fileID: 21300000, guid: 9a7f28bb0c66342a3a2a8fca3c975451, type: 3}
+  hasSurface: 0
+  placeOnSurfaces: 0
